@@ -394,7 +394,7 @@ export default function ManageRQs() {
                                         required
                                         value={newContent}
                                         onChange={(e) => setNewContent(e.target.value)}
-                                        className="flex h-10 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 placeholder:text-slate-400"
+                                        className="flex h-10 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-black md:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 placeholder:text-slate-400"
                                     />
                                 ) : (
                                     <textarea
@@ -402,7 +402,7 @@ export default function ManageRQs() {
                                         rows={4}
                                         value={newContent}
                                         onChange={(e) => setNewContent(e.target.value)}
-                                        className="flex w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 resize-none placeholder:text-slate-400"
+                                        className="flex w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-black md:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 resize-none placeholder:text-slate-400"
                                     />
                                 )}
                             </div>
