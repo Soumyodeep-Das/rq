@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useAuthStore } from "@/store/useAuthStore";
 import { account } from "@/lib/appwrite";
 import { OAuthProvider } from "appwrite";
 import { AuthLayout } from "@/components/auth/AuthLayout";
@@ -15,6 +16,17 @@ export default function LoginPage() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const router = useRouter();
+    const { user, fetchUser, loading: authLoading } = useAuthStore();
+
+    useEffect(() => {
+        fetchUser();
+    }, [fetchUser]);
+
+    useEffect(() => {
+        if (!authLoading && user) {
+            router.push("/dashboard");
+        }
+    }, [user, authLoading, router]);
 
     async function handleLogin(e: React.FormEvent) {
         e.preventDefault();
@@ -28,8 +40,12 @@ export default function LoginPage() {
 
             window.location.href = "/dashboard";
         } catch (err: any) {
-            setError(err.message);
-            setLoading(false);
+            if (err.message?.toLowerCase().includes("session")) {
+                window.location.href = "/dashboard";
+            } else {
+                setError(err.message);
+                setLoading(false);
+            }
         }
     }
 

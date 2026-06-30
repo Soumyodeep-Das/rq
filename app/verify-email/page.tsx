@@ -25,11 +25,16 @@ function VerifyEmailContent() {
             try {
                 await account.updateEmailVerification({ userId, secret });
                 setStatus("success");
-                setMessage("Email verified successfully! You can now login.");
+                setMessage("Email verified successfully!");
 
-                // Optional: Auto redirect after few seconds
-                setTimeout(() => {
-                    router.push("/login");
+                // Check if user is already logged in (they clicked link in same browser)
+                setTimeout(async () => {
+                    try {
+                        await account.get();
+                        router.push("/dashboard"); // Already has active session
+                    } catch {
+                        router.push("/login"); // No session, need to login
+                    }
                 }, 3000);
             } catch (err: any) {
                 setStatus("error");

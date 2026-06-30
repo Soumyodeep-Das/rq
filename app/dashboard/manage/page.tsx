@@ -15,6 +15,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useRQCodes, useDeleteRQ, useUpdateRQ } from "@/hooks/useRQCodes";
 import { cn } from "@/lib/utils";
+import { RQCode, QRStyleOptions } from "@/types";
+
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || (typeof window !== "undefined" ? window.location.origin : "");
 
 export default function ManageRQs() {
     const { user } = useAuthStore();
@@ -23,18 +26,19 @@ export default function ManageRQs() {
     const updateMutation = useUpdateRQ();
 
     // Edit Content State
-    const [editingRq, setEditingRq] = useState<any>(null);
+    const [editingRq, setEditingRq] = useState<RQCode | null>(null);
     const [newContent, setNewContent] = useState("");
 
     // Customization State
-    const [customizingRq, setCustomizingRq] = useState<any>(null);
-    const [qrStyle, setQrStyle] = useState({
+    const defaultQRStyle: QRStyleState = {
         dotsColor: "#000000",
-        dotsType: "extra-rounded" as DotType,
+        dotsType: "extra-rounded",
         bgColor: "#ffffff",
-        cornerType: "extra-rounded" as CornerSquareType,
+        cornerType: "extra-rounded",
         cornerColor: "#000000"
-    });
+    };
+    const [customizingRq, setCustomizingRq] = useState<RQCode | null>(null);
+    const [qrStyle, setQrStyle] = useState<QRStyleState>(defaultQRStyle);
 
     const router = useRouter();
 
@@ -45,14 +49,14 @@ export default function ManageRQs() {
         deleteMutation.mutate(id);
     }
 
-    async function toggleActive(rq: any) {
+    async function toggleActive(rq: RQCode) {
         updateMutation.mutate({
             id: rq.$id,
             data: { isActive: !rq.isActive }
         });
     }
 
-    async function handleUpdateContent(e: any) {
+    async function handleUpdateContent(e: React.FormEvent) {
         e.preventDefault();
         if (!editingRq) return;
 
@@ -82,36 +86,24 @@ export default function ManageRQs() {
     }
 
 
-    const openCustomizeModal = (rq: any) => {
+    const openCustomizeModal = (rq: RQCode) => {
         setCustomizingRq(rq);
         // Load existing style or default
         if (rq.qrOptions) {
             try {
                 const parsed = JSON.parse(rq.qrOptions);
-                setQrStyle(parsed);
+                setQrStyle({ ...defaultQRStyle, ...parsed });
             } catch (e) {
                 // Fallback if parse error
-                setQrStyle({
-                    dotsColor: "#000000",
-                    dotsType: "extra-rounded",
-                    bgColor: "#ffffff",
-                    cornerType: "extra-rounded",
-                    cornerColor: "#000000"
-                });
+                setQrStyle(defaultQRStyle);
             }
         } else {
-            setQrStyle({
-                dotsColor: "#000000",
-                dotsType: "extra-rounded",
-                bgColor: "#ffffff",
-                cornerType: "extra-rounded",
-                cornerColor: "#000000"
-            });
+            setQrStyle(defaultQRStyle);
         }
     }
 
     // Helper to extract style safely for grid view
-    const getQrStyle = (rq: any) => {
+    const getQrStyle = (rq: RQCode): QRStyleOptions => {
         if (rq.qrOptions) {
             try {
                 return JSON.parse(rq.qrOptions);
@@ -131,19 +123,19 @@ export default function ManageRQs() {
         }
     };
 
-    const openEditModal = (rq: any) => {
+    const openEditModal = (rq: RQCode) => {
         setEditingRq(rq);
         setNewContent(rq.content || "");
     };
 
-    const handleQuickDownload = async (rq: any) => {
+    const handleQuickDownload = async (rq: RQCode) => {
         try {
             const style = getQrStyle(rq);
             const qr = new QRCodeStyling({
                 width: 300,
                 height: 300,
                 type: "svg",
-                data: `${window.location.origin}/r/${rq.slug}`,
+                data: `${APP_URL}/r/${rq.slug}`,
                 margin: 10,
                 imageOptions: {
                     hideBackgroundDots: true,
@@ -232,19 +224,19 @@ export default function ManageRQs() {
                                     <div className="bg-white p-4 rounded-xl border border-slate-100 dark:border-slate-800 aspect-square flex items-center justify-center relative group-hover:shadow-inner transition-shadow shadow-sm">
                                         <div className="w-full h-full max-w-[150px]">
                                             <StyledQRCode
-                                                data={`${window.location.origin}/r/${rq.slug}`}
+                                                data={`${APP_URL}/r/${rq.slug}`}
                                                 width={300}
                                                 height={300}
                                                 className="w-full"
                                                 dotsOptions={{
                                                     color: style.dotsColor || "#000000",
-                                                    type: style.dotsType || "extra-rounded"
+                                                    type: (style.dotsType || "extra-rounded") as DotType
                                                 }}
                                                 backgroundOptions={{
                                                     color: style.bgColor || "#ffffff"
                                                 }}
                                                 cornersSquareOptions={{
-                                                    type: style.cornerType || "extra-rounded",
+                                                    type: (style.cornerType || "extra-rounded") as CornerSquareType,
                                                     color: style.cornerColor || style.dotsColor || "#000000"
                                                 }}
                                             />
@@ -252,7 +244,7 @@ export default function ManageRQs() {
                                         {/* Overlay Actions */}
                                         <div className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-sm rounded-xl">
                                             <button
-                                                onClick={() => copyToClipboard(`${window.location.origin}/r/${rq.slug}`)}
+                                                onClick={() => copyToClipboard(`${APP_URL}/r/${rq.slug}`)}
                                                 className="p-2 bg-white text-slate-900 rounded-lg hover:scale-110 transition-transform shadow-lg"
                                                 title="Copy Link"
                                             >
@@ -333,16 +325,16 @@ export default function ManageRQs() {
                             <h3 className="text-lg font-semibold mb-2 text-slate-900 dark:text-white">Live Preview</h3>
                             <div className="bg-white p-4 rounded-xl shadow-sm ring-1 ring-slate-100 dark:ring-slate-800">
                                 <StyledQRCode
-                                    data={`${window.location.origin}/r/${customizingRq.slug}`}
+                                    data={`${APP_URL}/r/${customizingRq.slug}`}
                                     dotsOptions={{
                                         color: qrStyle.dotsColor,
-                                        type: qrStyle.dotsType,
+                                        type: qrStyle.dotsType as DotType,
                                     }}
                                     backgroundOptions={{
                                         color: qrStyle.bgColor
                                     }}
                                     cornersSquareOptions={{
-                                        type: qrStyle.cornerType,
+                                        type: qrStyle.cornerType as CornerSquareType,
                                         color: qrStyle.cornerColor
                                     }}
                                 />
@@ -368,12 +360,14 @@ export default function ManageRQs() {
                             <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
                                 <button
                                     onClick={handleSaveStyle}
+                                    disabled={updateMutation.isPending}
                                     className={cn(
                                         "w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl transition-all",
-                                        "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium shadow-[0_0_15px_rgba(6,182,212,0.1)] hover:bg-cyan-500/20"
+                                        "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium shadow-[0_0_15px_rgba(6,182,212,0.1)] hover:bg-cyan-500/20",
+                                        updateMutation.isPending && "opacity-50 cursor-not-allowed"
                                     )}
                                 >
-                                    Save Style Changes
+                                    {updateMutation.isPending ? "Saving..." : "Save Style Changes"}
                                 </button>
                             </div>
                         </div>
@@ -422,9 +416,10 @@ export default function ManageRQs() {
                                 </button>
                                 <button
                                     type="submit"
-                                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors shadow-lg shadow-blue-500/20"
+                                    disabled={updateMutation.isPending}
+                                    className={cn("flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors shadow-lg shadow-blue-500/20", updateMutation.isPending && "opacity-50 cursor-not-allowed")}
                                 >
-                                    Save Changes
+                                    {updateMutation.isPending ? "Saving..." : "Save Changes"}
                                 </button>
                             </div>
                         </form>

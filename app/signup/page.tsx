@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useAuthStore } from "@/store/useAuthStore";
 import { account } from "@/lib/appwrite";
 import { ID, OAuthProvider } from "appwrite";
 import { AuthLayout } from "@/components/auth/AuthLayout";
@@ -16,6 +17,17 @@ export default function SignupPage() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const [success, setSuccess] = useState(false);
+    const { user, fetchUser, loading: authLoading } = useAuthStore();
+
+    useEffect(() => {
+        fetchUser();
+    }, [fetchUser]);
+
+    useEffect(() => {
+        if (!authLoading && user) {
+            window.location.href = "/dashboard";
+        }
+    }, [user, authLoading]);
 
     async function handleSignup(e: React.FormEvent) {
         e.preventDefault();
@@ -42,8 +54,12 @@ export default function SignupPage() {
             setSuccess(true);
             setLoading(false);
         } catch (err: any) {
-            setError(err.message);
-            setLoading(false);
+            if (err.message?.toLowerCase().includes("session")) {
+                window.location.href = "/dashboard";
+            } else {
+                setError(err.message);
+                setLoading(false);
+            }
         }
     }
 

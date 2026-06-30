@@ -1,116 +1,60 @@
-"use client";
-import { useEffect, useState, use } from "react";
 import { tables, DATABASE_ID, COLLECTION_ID } from "@/lib/appwrite";
 import { Query } from "appwrite";
+import { redirect } from "next/navigation";
 
-export default function RedirectPage({
+export default async function RedirectPage({
     params,
 }: {
     params: Promise<{ slug: string }>;
 }) {
-    const { slug } = use(params);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [rqCode, setRqCode] = useState<any>(null);
-
-    useEffect(() => {
-        if (!slug) return;
-
-        const fetchAndRedirect = async () => {
-            try {
-                const response = await tables.listRows(
-                    DATABASE_ID,
-                    COLLECTION_ID,
-                    [Query.equal("slug", slug)]
-                );
-
-                if (response.rows.length === 0) {
-                    setError("RQ Code not found");
-                    setLoading(false);
-                    return;
-                }
-
-                const doc = response.rows[0];
-
-                if (!doc.isActive) {
-                    setError("This RQ Code has been disabled by the owner");
-                    setLoading(false);
-                    return;
-                }
-
-                setRqCode(doc);
-
-                // Increment scanCount
-                await tables.updateRow(
-                    DATABASE_ID,
-                    COLLECTION_ID,
-                    doc.$id,
-                    {
-                        scanCount: (doc.scanCount || 0) + 1,
-                    }
-                );
-
-                if (doc.contentType === "url") {
-                    // Add https:// if missing
-                    let url = doc.content;
-                    if (!/^https?:\/\//i.test(url)) {
-                        url = "https://" + url;
-                    }
-                    window.location.href = url;
-                } else {
-                    setLoading(false);
-                }
-            } catch (err: any) {
-                console.error(err);
-                setError("An error occurred while resolving the RQ Code");
-                setLoading(false);
-            }
-        };
-
-        fetchAndRedirect();
-    }, [slug]);
-
-    if (loading) {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-black">
-                <div className="flex flex-col items-center gap-4">
-                    <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                    <p className="text-zinc-500 animate-pulse">Redirecting...</p>
-                </div>
-            </div>
-        );
+    const { slug } = await params;
+    
+    if (!slug) {
+        return <ErrorState message="Invalid RQ Code" />;
     }
 
-    if (error) {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-black p-6">
-                <div className="max-w-md w-full text-center space-y-4">
-                    <div className="w-20 h-20 bg-red-100 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-full flex items-center justify-center mx-auto">
-                        <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="40"
-                            height="40"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        >
-                            <circle cx="12" cy="12" r="10" />
-                            <line x1="12" x2="12" y1="8" y2="12" />
-                            <line x1="12" x2="12.01" y1="16" y2="16" />
-                        </svg>
-                    </div>
-                    <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
-                        {error}
-                    </h1>
-                    <p className="text-zinc-500">
-                        The link you are trying to access is invalid or currently unavailable.
-                    </p>
-                </div>
-            </div>
+    let rqCode = null;
+
+    try {
+        const response = await tables.listRows(
+            DATABASE_ID,
+            COLLECTION_ID,
+            [Query.equal("slug", slug)]
         );
+
+        if (response.rows.length === 0) {
+            return <ErrorState message="RQ Code not found" />;
+        }
+
+        const doc = response.rows[0];
+
+        if (!doc.isActive) {
+            return <ErrorState message="This RQ Code has been disabled by the owner" />;
+        }
+
+        rqCode = doc;
+
+        // Increment scanCount
+        await tables.updateRow(
+            DATABASE_ID,
+            COLLECTION_ID,
+            doc.$id,
+            {
+                scanCount: (doc.scanCount || 0) + 1,
+            }
+        );
+        
+    } catch (err: any) {
+        console.error(err);
+        return <ErrorState message="An error occurred while resolving the RQ Code" />;
+    }
+
+    if (rqCode.contentType === "url") {
+        let url = rqCode.content;
+        if (!/^https?:\/\//i.test(url)) {
+            url = "https://" + url;
+        }
+        redirect(url);
     }
 
     // Display Text Content
@@ -141,13 +85,45 @@ export default function RedirectPage({
                     </div>
                     <div className="prose dark:prose-invert max-w-none">
                         <p className="whitespace-pre-wrap text-lg md:text-xl text-zinc-800 dark:text-zinc-200 leading-relaxed">
-                            {rqCode?.content}
+                            {rqCode.content}
                         </p>
                     </div>
                     <div className="pt-6 border-t border-zinc-100 dark:border-zinc-800 text-center">
                         <p className="text-xs text-zinc-400">Powered by RQ Code</p>
                     </div>
                 </div>
+            </div>
+        </div>
+    );
+}
+
+function ErrorState({ message }: { message: string }) {
+    return (
+        <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-black p-6">
+            <div className="max-w-md w-full text-center space-y-4">
+                <div className="w-20 h-20 bg-red-100 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-full flex items-center justify-center mx-auto">
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="40"
+                        height="40"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    >
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="12" x2="12" y1="8" y2="12" />
+                        <line x1="12" x2="12.01" y1="16" y2="16" />
+                    </svg>
+                </div>
+                <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+                    {message}
+                </h1>
+                <p className="text-zinc-500">
+                    The link you are trying to access is invalid or currently unavailable.
+                </p>
             </div>
         </div>
     );
