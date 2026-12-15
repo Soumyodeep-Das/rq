@@ -24,7 +24,7 @@ export default function LandingPage() {
                 <main className="max-w-5xl w-full mx-auto px-6 pt-14 pb-20 md:pt-20">
                     <div className="max-w-2xl space-y-4 mb-10">
                         <h1 className="text-4xl sm:text-5xl font-semibold tracking-tight text-zinc-50 leading-[1.1]">
-                            QR codes you can edit after printing.
+                            <span className="font-array text-8xl">QR codes</span> you can edit after printing.
                         </h1>
                         <p className="text-base sm:text-lg text-zinc-400 leading-relaxed">
                             Generate a custom QR code below and download it right away, or save it as a Dynamic RQ to change its destination URL or text anytime without reprinting.
@@ -33,14 +33,14 @@ export default function LandingPage() {
 
                     <HeroQRGenerator />
                 </main>
+                <footer className="">
+                    <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-center gap-3 text-xs text-zinc-500">
+                        {/* <span>RQ Code</span> */}
+                        <span>RQ Code © {new Date().getFullYear()}</span>
+                    </div>
+                </footer>
             </Boxes>
 
-            <footer className="border-t border-zinc-900 bg-zinc-950 py-8">
-                <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
-                    <span>RQ Code</span>
-                    <span>© {new Date().getFullYear()} RQ Code</span>
-                </div>
-            </footer>
         </div>
     );
 }
