@@ -162,7 +162,7 @@ export default function CreateRQ() {
                                             placeholder="https://example.com"
                                             value={content}
                                             onChange={(e) => setContent(e.target.value)}
-                                            className="flex h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors"
+                                            className="flex h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors"
                                         />
                                     ) : (
                                         <textarea
@@ -173,7 +173,7 @@ export default function CreateRQ() {
                                             rows={4}
                                             value={content}
                                             onChange={(e) => setContent(e.target.value)}
-                                            className="flex w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors resize-y"
+                                            className="flex w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors resize-y"
                                         />
                                     )}
                                 </div>

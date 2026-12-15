@@ -32,9 +32,9 @@ export default function Analytics() {
     if (!user || isLoading) {
         return (
             <div className="space-y-6">
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
-                    <Skeleton className="col-span-4 h-[400px] rounded-2xl bg-zinc-800" />
-                    <Skeleton className="col-span-3 h-[400px] rounded-2xl bg-zinc-800" />
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-7">
+                    <Skeleton className="md:col-span-2 lg:col-span-4 h-[400px] rounded-2xl bg-zinc-800" />
+                    <Skeleton className="md:col-span-2 lg:col-span-3 h-[400px] rounded-2xl bg-zinc-800" />
                 </div>
             </div>
         );
@@ -51,8 +51,8 @@ export default function Analytics() {
                 </p>
             </div>
 
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
-                <Card className="col-span-4 bg-zinc-900/60 border-zinc-800 rounded-2xl">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-7">
+                <Card className="md:col-span-2 lg:col-span-4 bg-zinc-900/60 border-zinc-800 rounded-2xl">
                     <CardHeader>
                         <CardTitle className="text-zinc-50 text-lg">
                             Top Performing RQs
@@ -106,7 +106,7 @@ export default function Analytics() {
                     </CardContent>
                 </Card>
 
-                <Card className="col-span-3 bg-zinc-900/60 border-zinc-800 rounded-2xl">
+                <Card className="md:col-span-2 lg:col-span-3 bg-zinc-900/60 border-zinc-800 rounded-2xl">
                     <CardHeader>
                         <CardTitle className="text-zinc-50 text-lg">
                             Activity Summary

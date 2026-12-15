@@ -28,7 +28,7 @@ export interface BoxesProps extends React.HTMLAttributes<HTMLDivElement> {
     opacity?: number;
     /** Hold the current frame. */
     paused?: boolean;
-    /** Render scale from 0.25 to 1 (DPR capped at 1.5x). */
+    /** Render scale from 0.25 to 1 (DPR capped at 1.5x desktop, 1x mobile). */
     quality?: number;
     /** Pointer influence radius in CSS pixels. */
     radius?: number;
@@ -57,8 +57,9 @@ void main() {
 }
 `;
 
+// Must be highp on mobile GPUs (Adreno/Mali/Apple) where mediump is fp16 and overflows/bands.
 const FRAGMENT_SHADER = `#version 300 es
-precision mediump float;
+precision highp float;
 
 out vec4 fragColor;
 
@@ -259,7 +260,6 @@ void main() {
     vec3 bestCol = vec3(0.0);
     float bestColorAmt = 0.0;
 
-    // Ground tile (also handles lift == 0 flat coloring)
     float gH;
     vec3 gCol;
     float gAmt;
@@ -270,7 +270,6 @@ void main() {
             bestColorAmt = gAmt;
         }
     } else {
-        // Test ground tile's own lifted faces
         float hDz = gH * dzPerZ;
         float tu = u0 - hDz - ci;
         float tv = v0 - hDz - cj;
@@ -316,7 +315,6 @@ void main() {
         }
     }
 
-    // Front neighbors that can project onto (ci, cj)
     testCandidate(vec2(ci - 1.0, cj), u0, v0, halfW, halfH, sinT, cosT, dzPerZ, bestDist, bestFace, bestEdge, bestCol, bestColorAmt);
     testCandidate(vec2(ci, cj - 1.0), u0, v0, halfW, halfH, sinT, cosT, dzPerZ, bestDist, bestFace, bestEdge, bestCol, bestColorAmt);
     testCandidate(vec2(ci - 1.0, cj - 1.0), u0, v0, halfW, halfH, sinT, cosT, dzPerZ, bestDist, bestFace, bestEdge, bestCol, bestColorAmt);
@@ -327,7 +325,6 @@ void main() {
         testCandidate(vec2(ci - 2.0, cj - 2.0), u0, v0, halfW, halfH, sinT, cosT, dzPerZ, bestDist, bestFace, bestEdge, bestCol, bestColorAmt);
     }
 
-    // Analytic anti-aliased line coverage (no multi-sample needed)
     float linePx = max(0.65, u_lineWidth) * u_dpr;
     float edgePx = bestEdge * halfW * 1.41421356;
     float lineMask = 1.0 - smoothstep(linePx * 0.35, linePx * 1.4, edgePx);
@@ -588,17 +585,19 @@ export function Boxes({
         const reducedMotion = window.matchMedia(
             "(prefers-reduced-motion: reduce)"
         );
+        const coarsePointer = window.matchMedia("(pointer: coarse)");
 
         let isVisible = true;
         let isTabVisible = !document.hidden;
+        let contextLost = false;
         let rafId = 0;
         let simTime = 2.4;
         let lastTs = performance.now();
         let adaptiveScale = 1;
         let slowFrames = 0;
 
-        // Cached layout geometry so drawFrame and pointermove never force reflow
-        let cachedRect = root.getBoundingClientRect();
+        // Measure the canvas itself (which is sticky max-h-lvh), not the scrolling root
+        let cachedRect = canvas.getBoundingClientRect();
         let currentDpr = 1;
 
         let pointerX = 0;
@@ -640,17 +639,22 @@ export function Boxes({
 
         const applyCanvasSize = () => {
             const p = propsRef.current;
+            const maxDpr = coarsePointer.matches ? 1 : 1.5;
             const q = Math.min(1, Math.max(0.25, p.quality)) * adaptiveScale;
-            currentDpr = Math.min(1.5, window.devicePixelRatio || 1) * q;
+            currentDpr = Math.min(maxDpr, window.devicePixelRatio || 1) * q;
             const w = Math.max(1, Math.floor(cachedRect.width * currentDpr));
             const h = Math.max(1, Math.floor(cachedRect.height * currentDpr));
-            if (canvas.width !== w || canvas.height !== h) {
+            // Ignore tiny 1-2px mobile viewport jitter
+            if (Math.abs(canvas.width - w) > 2 || Math.abs(canvas.height - h) > 2) {
                 canvas.width = w;
                 canvas.height = h;
+                return true;
             }
+            return false;
         };
 
         const drawFrame = (now: number) => {
+            if (contextLost) return;
             const p = propsRef.current;
             const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
             lastTs = now;
@@ -701,7 +705,7 @@ export function Boxes({
 
         const tick = (now: number) => {
             rafId = 0;
-            if (!isVisible || !isTabVisible) return;
+            if (!isVisible || !isTabVisible || contextLost) return;
 
             const frameStart = performance.now();
             drawFrame(now);
@@ -728,7 +732,7 @@ export function Boxes({
         };
 
         const schedule = () => {
-            if (!rafId && isVisible && isTabVisible) {
+            if (!rafId && isVisible && isTabVisible && !contextLost) {
                 lastTs = performance.now();
                 rafId = requestAnimationFrame(tick);
             }
@@ -761,8 +765,11 @@ export function Boxes({
         };
 
         const onPointerDown = (e: PointerEvent) => {
-            if (!propsRef.current.interactive || reducedMotion.matches) return;
-            cachedRect = root.getBoundingClientRect();
+            // Touch never disturbs scrolling on smartphones
+            if (e.pointerType === "touch" || !propsRef.current.interactive || reducedMotion.matches) {
+                return;
+            }
+            cachedRect = canvas.getBoundingClientRect();
             const pos = toCenteredCoords(e.clientX, e.clientY);
             if (!pos.inside) return;
             rippleX = pos.x;
@@ -772,13 +779,14 @@ export function Boxes({
         };
 
         const refreshRect = () => {
-            cachedRect = root.getBoundingClientRect();
+            cachedRect = canvas.getBoundingClientRect();
         };
 
         const updateBounds = () => {
-            cachedRect = root.getBoundingClientRect();
-            applyCanvasSize();
-            drawFrame(performance.now());
+            cachedRect = canvas.getBoundingClientRect();
+            if (applyCanvasSize()) {
+                drawFrame(performance.now());
+            }
         };
 
         const io = new IntersectionObserver(
@@ -791,11 +799,27 @@ export function Boxes({
         io.observe(root);
 
         const ro = new ResizeObserver(updateBounds);
-        ro.observe(root);
+        ro.observe(canvas);
 
         const onVis = () => {
             isTabVisible = !document.hidden;
             if (isTabVisible) schedule();
+        };
+
+        const onContextLost = (e: Event) => {
+            e.preventDefault();
+            contextLost = true;
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+            }
+        };
+
+        const onContextRestored = () => {
+            contextLost = false;
+            applyCanvasSize();
+            drawFrame(performance.now());
+            schedule();
         };
 
         window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -803,6 +827,8 @@ export function Boxes({
         window.addEventListener("scroll", refreshRect, { passive: true });
         document.addEventListener("mouseleave", onPointerLeave);
         document.addEventListener("visibilitychange", onVis);
+        canvas.addEventListener("webglcontextlost", onContextLost);
+        canvas.addEventListener("webglcontextrestored", onContextRestored);
 
         applyCanvasSize();
         canvas.style.opacity = "1";
@@ -818,6 +844,8 @@ export function Boxes({
             window.removeEventListener("scroll", refreshRect);
             document.removeEventListener("mouseleave", onPointerLeave);
             document.removeEventListener("visibilitychange", onVis);
+            canvas.removeEventListener("webglcontextlost", onContextLost);
+            canvas.removeEventListener("webglcontextrestored", onContextRestored);
             gl.deleteBuffer(buf);
             gl.deleteVertexArray(vao);
             gl.deleteProgram(prog);
@@ -832,7 +860,7 @@ export function Boxes({
         <div
             ref={rootRef}
             data-slot="boxes"
-            className={cn("relative overflow-hidden", className)}
+            className={cn("relative overflow-x-clip", className)}
             style={fallback ? { background: fallback, ...style } : style}
             {...rest}
         >
@@ -841,10 +869,9 @@ export function Boxes({
                 aria-hidden="true"
                 className="sr-only pointer-events-none"
             />
-            <canvas
-                ref={canvasRef}
+            <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full opacity-0 transition-opacity duration-300 [contain:strict]"
+                className="pointer-events-none absolute inset-0"
                 style={
                     maskImage
                         ? {
@@ -853,7 +880,12 @@ export function Boxes({
                           }
                         : undefined
                 }
-            />
+            >
+                <canvas
+                    ref={canvasRef}
+                    className="sticky top-0 block h-full max-h-lvh w-full opacity-0 transition-opacity duration-300 [contain:strict] will-change-transform"
+                />
+            </div>
             <div className="relative z-10">{children}</div>
         </div>
     );

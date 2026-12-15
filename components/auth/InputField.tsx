@@ -33,7 +33,7 @@ export const InputField = ({
                 {...props}
                 className={`w-full min-h-11 bg-zinc-950 border border-zinc-800 text-zinc-100 rounded-xl py-2.5 pl-10 ${
                     rightElement ? "pr-11" : "pr-3.5"
-                } text-sm focus:outline-none focus:border-zinc-500 transition-colors placeholder:text-zinc-600 ${className}`}
+                } text-base sm:text-sm focus:outline-none focus:border-zinc-500 transition-colors placeholder:text-zinc-600 ${className}`}
             />
             {rightElement && (
                 <div className="absolute right-1.5 top-1/2 -translate-y-1/2">

@@ -241,7 +241,7 @@ export default function ManageRQs() {
                                             />
                                         </div>
 
-                                        <div className="absolute inset-0 bg-zinc-950/75 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-sm rounded-xl">
+                                        <div className="hidden md:flex absolute inset-0 bg-zinc-950/75 opacity-0 group-hover:opacity-100 transition-opacity items-center justify-center gap-2 backdrop-blur-sm rounded-xl">
                                             <button
                                                 type="button"
                                                 onClick={() => copyToClipboard(`${APP_URL}/r/${rq.slug}`)}
@@ -298,12 +298,42 @@ export default function ManageRQs() {
                                     </div>
                                 </div>
 
-                                <div className="px-4 py-2.5 border-t border-zinc-800 bg-zinc-950/50 flex justify-between items-center gap-2">
+                                <div className="px-4 py-2.5 border-t border-zinc-800 bg-zinc-950/50 flex justify-between items-center gap-1">
+                                    <div className="flex items-center gap-1 md:hidden">
+                                        <button
+                                            type="button"
+                                            onClick={() => copyToClipboard(`${APP_URL}/r/${rq.slug}`)}
+                                            className="p-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                                            title="Copy Link"
+                                            aria-label="Copy Link"
+                                        >
+                                            <Copy size={16} />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => openCustomizeModal(rq)}
+                                            className="p-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                                            title="Customize"
+                                            aria-label="Customize QR Code"
+                                        >
+                                            <Palette size={16} />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleQuickDownload(rq)}
+                                            className="p-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                                            title="Download PNG"
+                                            aria-label="Download PNG"
+                                        >
+                                            <Download size={16} />
+                                        </button>
+                                    </div>
                                     <button
                                         type="button"
                                         onClick={() => toggleActive(rq)}
                                         className="p-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
                                         title={rq.isActive ? "Disable" : "Enable"}
+                                        aria-label={rq.isActive ? "Disable" : "Enable"}
                                     >
                                         {rq.isActive ? <Wifi size={16} /> : <WifiOff size={16} />}
                                     </button>
@@ -444,7 +474,7 @@ export default function ManageRQs() {
                                         required
                                         value={newContent}
                                         onChange={(e) => setNewContent(e.target.value)}
-                                        className="flex h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500 placeholder:text-zinc-600"
+                                        className="flex h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-base sm:text-sm text-zinc-100 focus:outline-none focus:border-zinc-500 placeholder:text-zinc-600"
                                     />
                                 ) : (
                                     <textarea
@@ -453,7 +483,7 @@ export default function ManageRQs() {
                                         rows={4}
                                         value={newContent}
                                         onChange={(e) => setNewContent(e.target.value)}
-                                        className="flex w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500 resize-y placeholder:text-zinc-600"
+                                        className="flex w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 focus:outline-none focus:border-zinc-500 resize-y placeholder:text-zinc-600"
                                     />
                                 )}
                             </div>

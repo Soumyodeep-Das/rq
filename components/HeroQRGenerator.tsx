@@ -133,11 +133,11 @@ export function HeroQRGenerator() {
 
     return (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/95 overflow-hidden shadow-2xl shadow-black/50">
-            <div className="grid md:grid-cols-[1fr_340px]">
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_340px]">
                 {/* Left Pane: Input & Style Controls */}
                 <form
                     onSubmit={handleSaveDynamic}
-                    className="p-6 sm:p-8 flex flex-col justify-between gap-7"
+                    className="min-w-0 p-4 sm:p-6 md:p-8 flex flex-col justify-between gap-6 sm:gap-7"
                 >
                     <div className="space-y-6">
                         {/* Mode Switcher */}
@@ -207,7 +207,7 @@ export function HeroQRGenerator() {
                                         if (savedRQ) setSavedRQ(null);
                                     }}
                                     placeholder="https://your-site.com"
-                                    className="w-full h-11 rounded-xl bg-zinc-950 border border-zinc-800 px-3.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors"
+                                    className="w-full h-11 rounded-xl bg-zinc-950 border border-zinc-800 px-3.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors"
                                     required
                                 />
                             ) : (
@@ -221,7 +221,7 @@ export function HeroQRGenerator() {
                                         if (savedRQ) setSavedRQ(null);
                                     }}
                                     placeholder="Enter plain text, instructions, or contact details..."
-                                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors resize-y"
+                                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors resize-y"
                                     required
                                 />
                             )}
@@ -248,7 +248,7 @@ export function HeroQRGenerator() {
                                                     }
                                                     aria-label={swatch.label}
                                                     title={swatch.label}
-                                                    className={`w-7 h-7 rounded-full border transition-transform cursor-pointer ${active
+                                                    className={`w-8 h-8 sm:w-7 sm:h-7 rounded-full border transition-transform cursor-pointer ${active
                                                         ? "ring-2 ring-zinc-100 ring-offset-2 ring-offset-zinc-900 border-transparent scale-105"
                                                         : "border-zinc-700 hover:scale-105"
                                                         }`}
@@ -258,7 +258,7 @@ export function HeroQRGenerator() {
                                         })}
                                         <label
                                             title="Custom color"
-                                            className="relative w-7 h-7 rounded-full border border-zinc-700 overflow-hidden cursor-pointer flex items-center justify-center bg-zinc-950 text-[10px] text-zinc-400 hover:border-zinc-500"
+                                            className="relative w-8 h-8 sm:w-7 sm:h-7 rounded-full border border-zinc-700 overflow-hidden cursor-pointer flex items-center justify-center bg-zinc-950 text-[10px] text-zinc-400 hover:border-zinc-500"
                                         >
                                             <span className="sr-only">Custom foreground color</span>
                                             +
@@ -400,7 +400,7 @@ export function HeroQRGenerator() {
                 </form>
 
                 {/* Right Pane: QR Stage */}
-                <div className="bg-zinc-950/80 border-t md:border-t-0 md:border-l border-zinc-800 p-6 sm:p-8 flex flex-col items-center justify-between gap-6">
+                <div className="min-w-0 bg-zinc-950/80 border-t md:border-t-0 md:border-l border-zinc-800 p-4 sm:p-6 md:p-8 flex flex-col items-center justify-between gap-5 sm:gap-6">
                     <div className="w-full flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-500">
                         <span>Preview</span>
                         <span>{savedRQ ? "Dynamic Link" : "Live SVG"}</span>
