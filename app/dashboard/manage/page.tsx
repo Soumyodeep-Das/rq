@@ -1,48 +1,39 @@
 "use client";
-import { useState } from "react"; // Removed useEffect
-import { useRouter } from "next/navigation";
+
+import { useState } from "react";
 import StyledQRCode from "@/components/StyledQRCode";
-import { Trash2, Copy, Edit, Wifi, WifiOff, Palette, Plus, Download } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Trash2, Copy, Edit, Wifi, WifiOff, Palette, Plus, Download, X } from "lucide-react";
 import Link from "next/link";
 import QRStyleControls, { QRStyleState, DotType, CornerSquareType } from "@/components/QRStyleControls";
-import QRCodeStyling, {
-    CornerDotType,
-} from "qr-code-styling";
+import QRCodeStyling, { CornerDotType } from "qr-code-styling";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
-
 import { useAuthStore } from "@/store/useAuthStore";
 import { useRQCodes, useDeleteRQ, useUpdateRQ } from "@/hooks/useRQCodes";
-import { cn } from "@/lib/utils";
 import { RQCode, QRStyleOptions } from "@/types";
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || (typeof window !== "undefined" ? window.location.origin : "");
+const APP_URL =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (typeof window !== "undefined" ? window.location.origin : "");
 
 export default function ManageRQs() {
     const { user } = useAuthStore();
-    const { rqCodes, isLoading } = useRQCodes(user?.$id);
+    const { rqCodes, isLoading } = useRQCodes(user?.id);
     const deleteMutation = useDeleteRQ();
     const updateMutation = useUpdateRQ();
 
-    // Edit Content State
     const [editingRq, setEditingRq] = useState<RQCode | null>(null);
     const [newContent, setNewContent] = useState("");
 
-    // Customization State
     const defaultQRStyle: QRStyleState = {
-        dotsColor: "#000000",
+        dotsColor: "#09090b",
         dotsType: "extra-rounded",
         bgColor: "#ffffff",
         cornerType: "extra-rounded",
-        cornerColor: "#000000"
+        cornerColor: "#09090b",
     };
     const [customizingRq, setCustomizingRq] = useState<RQCode | null>(null);
     const [qrStyle, setQrStyle] = useState<QRStyleState>(defaultQRStyle);
-
-    const router = useRouter();
-
-    // No useEffect needed for fetching!
 
     async function handleDelete(id: string) {
         if (!confirm("Are you sure you want to delete this RQ Code?")) return;
@@ -51,8 +42,8 @@ export default function ManageRQs() {
 
     async function toggleActive(rq: RQCode) {
         updateMutation.mutate({
-            id: rq.$id,
-            data: { isActive: !rq.isActive }
+            id: rq.id,
+            data: { isActive: !rq.isActive },
         });
     }
 
@@ -60,59 +51,62 @@ export default function ManageRQs() {
         e.preventDefault();
         if (!editingRq) return;
 
-        updateMutation.mutate({
-            id: editingRq.$id,
-            data: { content: newContent }
-        }, {
-            onSuccess: () => {
-                setEditingRq(null);
-                setNewContent("");
+        updateMutation.mutate(
+            {
+                id: editingRq.id,
+                data: { content: newContent },
+            },
+            {
+                onSuccess: () => {
+                    setEditingRq(null);
+                    setNewContent("");
+                },
             }
-        });
+        );
     }
 
     async function handleSaveStyle() {
         if (!customizingRq) return;
         const qrOptions = JSON.stringify(qrStyle);
 
-        updateMutation.mutate({
-            id: customizingRq.$id,
-            data: { qrOptions: qrOptions }
-        }, {
-            onSuccess: () => {
-                setCustomizingRq(null);
+        updateMutation.mutate(
+            {
+                id: customizingRq.id,
+                data: { qrOptions },
+            },
+            {
+                onSuccess: () => {
+                    setCustomizingRq(null);
+                },
             }
-        });
+        );
     }
-
 
     const openCustomizeModal = (rq: RQCode) => {
         setCustomizingRq(rq);
-        // Load existing style or default
         if (rq.qrOptions) {
             try {
                 const parsed = JSON.parse(rq.qrOptions);
                 setQrStyle({ ...defaultQRStyle, ...parsed });
-            } catch (e) {
-                // Fallback if parse error
+            } catch {
                 setQrStyle(defaultQRStyle);
             }
         } else {
             setQrStyle(defaultQRStyle);
         }
-    }
+    };
 
-    // Helper to extract style safely for grid view
     const getQrStyle = (rq: RQCode): QRStyleOptions => {
         if (rq.qrOptions) {
             try {
                 return JSON.parse(rq.qrOptions);
-            } catch { return {}; }
+            } catch {
+                return {};
+            }
         }
         return {};
-    }
+    };
 
-    // Helper to copy to clipboard
     const copyToClipboard = async (text: string) => {
         try {
             await navigator.clipboard.writeText(text);
@@ -144,7 +138,7 @@ export default function ManageRQs() {
                     crossOrigin: "anonymous",
                 },
                 dotsOptions: {
-                    color: style.dotsColor || "#000000",
+                    color: style.dotsColor || "#09090b",
                     type: (style.dotsType || "extra-rounded") as DotType,
                 },
                 backgroundOptions: {
@@ -152,11 +146,11 @@ export default function ManageRQs() {
                 },
                 cornersSquareOptions: {
                     type: (style.cornerType || "extra-rounded") as CornerSquareType,
-                    color: style.cornerColor || style.dotsColor || "#000000",
+                    color: style.cornerColor || style.dotsColor || "#09090b",
                 },
                 cornersDotOptions: {
                     type: "dot" as CornerDotType,
-                    color: style.cornerColor || style.dotsColor || "#000000",
+                    color: style.cornerColor || style.dotsColor || "#09090b",
                 },
             });
 
@@ -173,199 +167,236 @@ export default function ManageRQs() {
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 p-6 rounded-2xl shadow-sm">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-slate-100 dark:text-slate-100">Manage RQs</h1>
-                    <p className="text-slate-200 text-sm mt-1">View and manage all your generated RQ codes.</p>
+                    <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-50">
+                        Manage RQs
+                    </h1>
+                    <p className="text-zinc-400 text-sm mt-1">
+                        View, customize, and edit your dynamic QR codes.
+                    </p>
                 </div>
-                <Link href="/dashboard/create" className={cn(
-                    "flex items-center justify-center gap-3 px-4 py-3 rounded-xl transition-all w-full md:w-auto",
-                    "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium shadow-[0_0_15px_rgba(6,182,212,0.1)] hover:bg-cyan-500/20"
-                )}>
-                    <Plus size={18} />
+                <Link
+                    href="/dashboard/create"
+                    className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-zinc-50 hover:bg-zinc-200 text-zinc-950 text-sm font-semibold transition-colors w-full sm:w-auto"
+                >
+                    <Plus size={18} aria-hidden="true" />
                     Create New RQ
                 </Link>
             </div>
 
             {isLoading ? (
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {[...Array(4)].map((_, i) => (
-                        <div key={i} className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 flex flex-col gap-4">
-                            <Skeleton className="w-full aspect-square rounded-xl bg-slate-100 dark:bg-slate-800" />
+                        <div
+                            key={i}
+                            className="bg-zinc-900/60 rounded-2xl border border-zinc-800 p-5 flex flex-col gap-4"
+                        >
+                            <Skeleton className="w-full aspect-square rounded-xl bg-zinc-800" />
                             <div className="space-y-2">
-                                <div className="flex justify-between">
-                                    <Skeleton className="h-4 w-16 bg-slate-100 dark:bg-slate-800" />
-                                    <Skeleton className="h-4 w-12 rounded-full bg-slate-100 dark:bg-slate-800" />
-                                </div>
-                                <Skeleton className="h-5 w-3/4 bg-slate-100 dark:bg-slate-800" />
-                                <Skeleton className="h-3 w-1/2 bg-slate-100 dark:bg-slate-800" />
-                            </div>
-                            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between gap-2">
-                                <Skeleton className="h-9 w-9 rounded-lg bg-slate-100 dark:bg-slate-800" />
-                                <Skeleton className="h-9 w-9 rounded-lg bg-slate-100 dark:bg-slate-800" />
-                                <Skeleton className="h-9 w-9 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                                <Skeleton className="h-4 w-20 bg-zinc-800" />
+                                <Skeleton className="h-5 w-3/4 bg-zinc-800" />
+                                <Skeleton className="h-3 w-1/2 bg-zinc-800" />
                             </div>
                         </div>
                     ))}
                 </div>
-            ) : (
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {rqCodes?.map((rq) => {
+            ) : rqCodes && rqCodes.length > 0 ? (
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {rqCodes.map((rq) => {
                         const style = getQrStyle(rq);
+                        const bgColor = style.bgColor || "#ffffff";
                         return (
                             <div
-                                key={rq.$id}
-                                className={`group bg-slate-400 dark:bg-slate-900 rounded-2xl shadow-sm border flex flex-col overflow-hidden transition-all ${rq.isActive
-                                    ? "border-cyan-500/20 dark:border-slate-800 hover:border-cyan-500/50 hover:shadow-md hover:shadow-cyan-500/10"
-                                    : "border-cyan-500/20 dark:border-slate-800 opacity-75 grayscale"
-                                    }`}
+                                key={rq.id}
+                                className={`group bg-zinc-900/60 rounded-2xl border flex flex-col overflow-hidden transition-colors ${
+                                    rq.isActive
+                                        ? "border-zinc-800 hover:border-zinc-600"
+                                        : "border-zinc-800/60 opacity-70 grayscale"
+                                }`}
                             >
-                                <div className="p-6 flex-1 flex flex-col gap-4">
-                                    <div className="bg-white p-4 rounded-xl border border-slate-100 dark:border-slate-800 aspect-square flex items-center justify-center relative group-hover:shadow-inner transition-shadow shadow-sm">
-                                        <div className="w-full h-full max-w-[150px]">
+                                <div className="p-5 flex-1 flex flex-col gap-4">
+                                    <div
+                                        className="p-4 rounded-xl border border-zinc-800 aspect-square flex items-center justify-center relative"
+                                        style={{ backgroundColor: bgColor }}
+                                    >
+                                        <div className="w-full h-full max-w-[150px] flex items-center justify-center">
                                             <StyledQRCode
                                                 data={`${APP_URL}/r/${rq.slug}`}
-                                                width={300}
-                                                height={300}
-                                                className="w-full"
+                                                width={240}
+                                                height={240}
+                                                showDownloads={false}
+                                                className="w-full [&_svg]:w-full [&_svg]:h-auto"
                                                 dotsOptions={{
-                                                    color: style.dotsColor || "#000000",
-                                                    type: (style.dotsType || "extra-rounded") as DotType
+                                                    color: style.dotsColor || "#09090b",
+                                                    type: (style.dotsType || "extra-rounded") as DotType,
                                                 }}
                                                 backgroundOptions={{
-                                                    color: style.bgColor || "#ffffff"
+                                                    color: bgColor,
                                                 }}
                                                 cornersSquareOptions={{
                                                     type: (style.cornerType || "extra-rounded") as CornerSquareType,
-                                                    color: style.cornerColor || style.dotsColor || "#000000"
+                                                    color: style.cornerColor || style.dotsColor || "#09090b",
                                                 }}
                                             />
                                         </div>
-                                        {/* Overlay Actions */}
-                                        <div className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-sm rounded-xl">
+
+                                        <div className="absolute inset-0 bg-zinc-950/75 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-sm rounded-xl">
                                             <button
+                                                type="button"
                                                 onClick={() => copyToClipboard(`${APP_URL}/r/${rq.slug}`)}
-                                                className="p-2 bg-white text-slate-900 rounded-lg hover:scale-110 transition-transform shadow-lg"
+                                                className="p-2.5 bg-zinc-100 text-zinc-950 rounded-lg hover:bg-white transition-colors cursor-pointer"
                                                 title="Copy Link"
                                             >
-                                                <Copy size={18} />
+                                                <Copy size={16} />
                                             </button>
                                             <button
+                                                type="button"
                                                 onClick={() => openCustomizeModal(rq)}
-                                                className="p-2 bg-white text-slate-900 rounded-lg hover:scale-110 transition-transform shadow-lg"
+                                                className="p-2.5 bg-zinc-100 text-zinc-950 rounded-lg hover:bg-white transition-colors cursor-pointer"
                                                 title="Customize & Download"
                                             >
-                                                <Palette size={18} />
+                                                <Palette size={16} />
                                             </button>
                                             <button
+                                                type="button"
                                                 onClick={() => handleQuickDownload(rq)}
-                                                className="p-2 bg-white text-slate-900 rounded-lg hover:scale-110 transition-transform shadow-lg"
+                                                className="p-2.5 bg-zinc-100 text-zinc-950 rounded-lg hover:bg-white transition-colors cursor-pointer"
                                                 title="Quick Download PNG"
                                             >
-                                                <Download size={18} />
+                                                <Download size={16} />
                                             </button>
                                         </div>
                                     </div>
 
-                                    {/* Content Info */}
-                                    <div className="space-y-2">
+                                    <div className="space-y-1.5">
                                         <div className="flex items-center justify-between">
-                                            <span className="font-mono text-xs font-medium text-slate-500">/{rq.slug}</span>
-                                            <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${rq.isActive ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20" : "bg-red-50 text-red-700 border-red-200 dark:bg-red-500/10 dark:text-red-400 dark:border-red-500/20"}`}>
+                                            <span className="font-mono text-xs text-zinc-400">
+                                                /r/{rq.slug}
+                                            </span>
+                                            <span
+                                                className={`text-[11px] px-2 py-0.5 rounded-full border font-medium ${
+                                                    rq.isActive
+                                                        ? "bg-emerald-950/60 text-emerald-300 border-emerald-500/30"
+                                                        : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                                                }`}
+                                            >
                                                 {rq.isActive ? "Active" : "Disabled"}
                                             </span>
                                         </div>
-                                        <div className="relative group/text">
-                                            <p className="text-sm font-medium text-slate-100 dark:text-slate-100 line-clamp-2 break-all" title={rq.content}>
-                                                {rq.content}
-                                            </p>
-                                        </div>
-                                        <div className="text-xs text-slate-200 flex items-center gap-1">
-                                            {rq.scanCount} scans • <span className="capitalize">{rq.contentType}</span>
+                                        <p
+                                            className="text-sm font-medium text-zinc-100 line-clamp-2 break-all"
+                                            title={rq.content}
+                                        >
+                                            {rq.content}
+                                        </p>
+                                        <div className="text-xs text-zinc-500 flex items-center gap-1.5">
+                                            <span>{rq.scanCount} scans</span>
+                                            <span>·</span>
+                                            <span className="uppercase">{rq.contentType}</span>
                                         </div>
                                     </div>
                                 </div>
 
-                                {/* Actions Footer */}
-                                <div className="p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 flex justify-between items-center gap-2">
+                                <div className="px-4 py-2.5 border-t border-zinc-800 bg-zinc-950/50 flex justify-between items-center gap-2">
                                     <button
+                                        type="button"
                                         onClick={() => toggleActive(rq)}
-                                        className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors"
+                                        className="p-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
                                         title={rq.isActive ? "Disable" : "Enable"}
                                     >
-                                        {rq.isActive ? <Wifi size={18} /> : <WifiOff size={18} />}
+                                        {rq.isActive ? <Wifi size={16} /> : <WifiOff size={16} />}
                                     </button>
                                     <button
+                                        type="button"
                                         onClick={() => openEditModal(rq)}
-                                        className="p-2 text-slate-500 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 rounded-lg transition-colors"
+                                        className="p-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
                                         title="Edit Content"
                                     >
-                                        <Edit size={18} />
+                                        <Edit size={16} />
                                     </button>
                                     <button
-                                        onClick={() => handleDelete(rq.$id)}
-                                        className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                                        type="button"
+                                        onClick={() => handleDelete(rq.id)}
+                                        className="p-2 text-zinc-400 hover:text-red-400 hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
                                         title="Delete"
                                     >
-                                        <Trash2 size={18} />
+                                        <Trash2 size={16} />
                                     </button>
                                 </div>
                             </div>
                         );
                     })}
                 </div>
+            ) : (
+                <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-12 text-center space-y-3">
+                    <p className="text-zinc-300 font-medium">No RQ codes yet</p>
+                    <p className="text-sm text-zinc-500">
+                        Create your first dynamic QR code to start tracking scans and updating content anytime.
+                    </p>
+                </div>
             )}
 
             {/* Customization Modal */}
             {customizingRq && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-4xl w-full p-6 md:p-8 flex flex-col md:flex-row gap-8 max-h-[90vh] overflow-y-auto">
-                        {/* Preview Section */}
-                        <div className="flex-1 flex flex-col items-center justify-center gap-4 bg-slate-200 dark:bg-black/20 rounded-xl p-8 border border-slate-100 dark:border-slate-800">
-                            <h3 className="text-lg font-semibold mb-2 text-slate-900 dark:text-white">Live Preview</h3>
-                            <div className="bg-white p-4 rounded-xl shadow-sm ring-1 ring-slate-100 dark:ring-slate-800">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+                    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl max-w-4xl w-full p-6 md:p-8 flex flex-col md:flex-row gap-8 max-h-[90vh] overflow-y-auto">
+                        <div className="flex-1 flex flex-col items-center justify-center gap-4 bg-zinc-950/80 rounded-xl p-6 border border-zinc-800">
+                            <h3 className="text-xs font-mono uppercase tracking-wider text-zinc-500">
+                                Live Preview
+                            </h3>
+                            <div
+                                className="p-3 rounded-xl border border-zinc-800"
+                                style={{ backgroundColor: qrStyle.bgColor }}
+                            >
                                 <StyledQRCode
                                     data={`${APP_URL}/r/${customizingRq.slug}`}
+                                    width={240}
+                                    height={240}
+                                    downloadName={`rq-${customizingRq.slug}`}
                                     dotsOptions={{
                                         color: qrStyle.dotsColor,
                                         type: qrStyle.dotsType as DotType,
                                     }}
                                     backgroundOptions={{
-                                        color: qrStyle.bgColor
+                                        color: qrStyle.bgColor,
                                     }}
                                     cornersSquareOptions={{
                                         type: qrStyle.cornerType as CornerSquareType,
-                                        color: qrStyle.cornerColor
+                                        color: qrStyle.cornerColor,
                                     }}
                                 />
                             </div>
-                            <p className="text-xs text-slate-700 dark:text-slate-400 mt-4">Downloads will use the current style.</p>
                         </div>
 
-                        {/* Controls Section using reusable component */}
                         <div className="flex-1 space-y-6">
                             <div className="flex justify-between items-start">
                                 <div>
-                                    <h2 className="text-xl font-bold text-slate-900 dark:text-white">Customize QR Code</h2>
-                                    <p className="text-sm text-slate-500">/{customizingRq.slug}</p>
+                                    <h2 className="text-xl font-semibold text-zinc-50">
+                                        Customize QR Code
+                                    </h2>
+                                    <p className="text-sm font-mono text-zinc-400">
+                                        /r/{customizingRq.slug}
+                                    </p>
                                 </div>
-                                <button onClick={() => setCustomizingRq(null)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors">
-                                    <span className="sr-only">Close</span>
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 18 12" /></svg>
+                                <button
+                                    type="button"
+                                    onClick={() => setCustomizingRq(null)}
+                                    className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
+                                    aria-label="Close modal"
+                                >
+                                    <X size={18} />
                                 </button>
                             </div>
 
                             <QRStyleControls style={qrStyle} onChange={setQrStyle} />
 
-                            <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+                            <div className="pt-4 border-t border-zinc-800">
                                 <button
+                                    type="button"
                                     onClick={handleSaveStyle}
                                     disabled={updateMutation.isPending}
-                                    className={cn(
-                                        "w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl transition-all",
-                                        "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium shadow-[0_0_15px_rgba(6,182,212,0.1)] hover:bg-cyan-500/20",
-                                        updateMutation.isPending && "opacity-50 cursor-not-allowed"
-                                    )}
+                                    className="w-full h-11 rounded-xl bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-semibold text-sm transition-colors disabled:opacity-50 cursor-pointer"
                                 >
                                     {updateMutation.isPending ? "Saving..." : "Save Style Changes"}
                                 </button>
@@ -377,32 +408,52 @@ export default function ManageRQs() {
 
             {/* Edit Content Modal */}
             {editingRq && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-6">
-                        <div className="space-y-1">
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Edit RQ Content</h3>
-                            <p className="text-sm text-slate-500">Update the destination for /{editingRq.slug}</p>
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+                    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-5">
+                        <div className="flex items-start justify-between">
+                            <div>
+                                <h3 className="text-lg font-semibold text-zinc-50">
+                                    Edit RQ Content
+                                </h3>
+                                <p className="text-sm text-zinc-400 font-mono mt-0.5">
+                                    /r/{editingRq.slug}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setEditingRq(null)}
+                                className="p-1.5 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                                aria-label="Close modal"
+                            >
+                                <X size={18} />
+                            </button>
                         </div>
+
                         <form onSubmit={handleUpdateContent} className="space-y-4">
                             <div className="space-y-2">
-                                <label className="text-sm font-medium text-slate-900 dark:text-slate-200">
-                                    {editingRq.contentType === 'url' ? "URL" : "Text"}
+                                <label
+                                    htmlFor="edit-rq-content"
+                                    className="text-sm font-medium text-zinc-200 block"
+                                >
+                                    {editingRq.contentType === "url" ? "Destination URL" : "Text Content"}
                                 </label>
-                                {editingRq.contentType === 'url' ? (
+                                {editingRq.contentType === "url" ? (
                                     <input
+                                        id="edit-rq-content"
                                         type="url"
                                         required
                                         value={newContent}
                                         onChange={(e) => setNewContent(e.target.value)}
-                                        className="flex h-10 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-slate-700 md:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 placeholder:text-slate-400"
+                                        className="flex h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500 placeholder:text-zinc-600"
                                     />
                                 ) : (
                                     <textarea
+                                        id="edit-rq-content"
                                         required
                                         rows={4}
                                         value={newContent}
                                         onChange={(e) => setNewContent(e.target.value)}
-                                        className="flex w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-slate-700 md:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 resize-none placeholder:text-slate-400"
+                                        className="flex w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500 resize-y placeholder:text-zinc-600"
                                     />
                                 )}
                             </div>
@@ -410,14 +461,14 @@ export default function ManageRQs() {
                                 <button
                                     type="button"
                                     onClick={() => setEditingRq(null)}
-                                    className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium text-sm transition-colors text-slate-700 dark:text-slate-300"
+                                    className="flex-1 h-10 rounded-xl border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 font-medium text-sm transition-colors text-zinc-200 cursor-pointer"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={updateMutation.isPending}
-                                    className={cn("flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors shadow-lg shadow-blue-500/20", updateMutation.isPending && "opacity-50 cursor-not-allowed")}
+                                    className="flex-1 h-10 rounded-xl bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-semibold text-sm transition-colors disabled:opacity-50 cursor-pointer"
                                 >
                                     {updateMutation.isPending ? "Saving..." : "Save Changes"}
                                 </button>

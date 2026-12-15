@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import QRCodeStyling, {
     Options,
     CornerDotType,
     CornerSquareType,
     DotType,
 } from "qr-code-styling";
-import { Download, Share2 } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+
+export interface StyledQRCodeHandle {
+    download: (extension: "png" | "svg") => void;
+}
 
 interface StyledQRCodeProps {
     data: string;
@@ -27,6 +31,9 @@ interface StyledQRCodeProps {
         type?: CornerSquareType;
         color?: string;
     };
+    showDownloads?: boolean;
+    downloadName?: string;
+    qrRef?: React.Ref<StyledQRCodeHandle>;
 }
 
 export default function StyledQRCode({
@@ -38,59 +45,60 @@ export default function StyledQRCode({
     dotsOptions,
     backgroundOptions,
     cornersSquareOptions,
+    showDownloads = true,
+    downloadName = "rq-code",
+    qrRef,
 }: StyledQRCodeProps) {
     const ref = useRef<HTMLDivElement>(null);
     const qrCode = useRef<QRCodeStyling | null>(null);
-    const [options, setOptions] = useState<Options>({
-        width,
-        height,
-        type: "svg",
-        data,
-        image,
-        margin: 10,
-        qrOptions: {
-            typeNumber: 0,
-            mode: "Byte",
-            errorCorrectionLevel: "Q",
-        },
-        imageOptions: {
-            hideBackgroundDots: true,
-            imageSize: 0.4,
-            margin: 10,
-            crossOrigin: "anonymous",
-        },
-        dotsOptions: {
-            color: "#000000",
-            type: "extra-rounded" as DotType,
-            ...dotsOptions
-        },
-        backgroundOptions: {
-            color: "#ffffff",
-            ...backgroundOptions
-        },
-        cornersSquareOptions: {
-            type: "extra-rounded" as CornerSquareType,
-            color: "#000000",
-            ...cornersSquareOptions
-        },
-        cornersDotOptions: {
-            type: "dot" as CornerDotType,
-            color: "#000000",
-        },
-    });
 
-    // Update options when props change
-    useEffect(() => {
-        setOptions(prev => ({
-            ...prev,
+    const options = useMemo<Options>(
+        () => ({
+            width,
+            height,
+            type: "svg",
+            data,
+            image,
+            margin: 10,
+            qrOptions: {
+                typeNumber: 0,
+                mode: "Byte",
+                errorCorrectionLevel: "Q",
+            },
+            imageOptions: {
+                hideBackgroundDots: true,
+                imageSize: 0.4,
+                margin: 10,
+                crossOrigin: "anonymous",
+            },
+            dotsOptions: {
+                color: dotsOptions?.color ?? "#000000",
+                type: dotsOptions?.type ?? ("extra-rounded" as DotType),
+            },
+            backgroundOptions: {
+                color: backgroundOptions?.color ?? "#ffffff",
+            },
+            cornersSquareOptions: {
+                type: cornersSquareOptions?.type ?? ("extra-rounded" as CornerSquareType),
+                color: cornersSquareOptions?.color ?? "#000000",
+            },
+            cornersDotOptions: {
+                type: "dot" as CornerDotType,
+                color: cornersSquareOptions?.color ?? dotsOptions?.color ?? "#000000",
+            },
+        }),
+        [
             width,
             height,
             data,
-            dotsOptions: { ...prev.dotsOptions, ...dotsOptions },
-            backgroundOptions: { ...prev.backgroundOptions, ...backgroundOptions },
-            cornersSquareOptions: { ...prev.cornersSquareOptions, ...cornersSquareOptions }
-        }));
-    }, [width, height, data, dotsOptions, backgroundOptions, cornersSquareOptions]);
+            image,
+            dotsOptions?.color,
+            dotsOptions?.type,
+            backgroundOptions?.color,
+            cornersSquareOptions?.type,
+            cornersSquareOptions?.color,
+        ]
+    );
 
     useEffect(() => {
         if (!qrCode.current) {
@@ -99,48 +107,53 @@ export default function StyledQRCode({
                 qrCode.current.append(ref.current);
             }
         } else {
-            qrCode.current.update({
-                ...options,
-                data // Ensure data is updated
-            });
+            qrCode.current.update(options);
         }
-    }, [options, data]);
-
+    }, [options]);
 
     const download = (extension: "png" | "svg") => {
         if (qrCode.current) {
             qrCode.current.download({
-                name: "rq-code",
+                name: downloadName,
                 extension,
             });
         }
     };
 
+    useImperativeHandle(qrRef, () => ({
+        download,
+    }));
+
     return (
-        <div className={`flex flex-col items-center gap-4 ${className}`}>
+        <div className={`flex flex-col items-center gap-4 ${className ?? ""}`}>
             <div
                 ref={ref}
-                className="overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white"
+                className="overflow-hidden rounded-xl border border-black/10"
+                style={{ backgroundColor: backgroundOptions?.color ?? "#ffffff" }}
             />
 
-            <div className="flex gap-2 w-full justify-center">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => download("png")}
-                    className="flex items-center gap-2 text-slate-900 dark:text-slate-200"
-                >
-                    <Download size={14} /> PNG
-                </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => download("svg")}
-                    className="flex items-center gap-2 text-slate-900 dark:text-slate-200"
-                >
-                    <Download size={14} /> SVG
-                </Button>
-            </div>
+            {showDownloads && (
+                <div className="flex gap-2 w-full justify-center">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => download("png")}
+                        className="flex items-center gap-2 border-zinc-800 bg-zinc-950 text-zinc-200 hover:bg-zinc-800 hover:text-zinc-50 cursor-pointer"
+                    >
+                        <Download size={14} /> PNG
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => download("svg")}
+                        className="flex items-center gap-2 border-zinc-800 bg-zinc-950 text-zinc-200 hover:bg-zinc-800 hover:text-zinc-50 cursor-pointer"
+                    >
+                        <Download size={14} /> SVG
+                    </Button>
+                </div>
+            )}
         </div>
     );
 }

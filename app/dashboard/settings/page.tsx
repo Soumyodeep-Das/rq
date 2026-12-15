@@ -1,10 +1,12 @@
 export default function Settings() {
     return (
-        <div className="space-y-6">
-            <h1 className="text-2xl font-bold text-white">Settings</h1>
-            <div className="bg-white dark:bg-slate-900 p-12 rounded-2xl border border-slate-200 dark:border-slate-800 text-center text-slate-500">
+        <div className="max-w-2xl space-y-6">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-50">
+                Settings
+            </h1>
+            <div className="bg-zinc-900/60 p-10 rounded-2xl border border-zinc-800 text-center text-zinc-400 text-sm">
                 <p>Settings configuration coming soon.</p>
             </div>
         </div>
-    )
+    );
 }

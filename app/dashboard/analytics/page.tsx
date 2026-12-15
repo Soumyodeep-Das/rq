@@ -1,61 +1,63 @@
 "use client";
-import { useEffect, useState } from "react";
-import { tables, DATABASE_ID, COLLECTION_ID } from "@/lib/appwrite";
-import { Query } from "appwrite";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { Skeleton } from "@/components/ui/skeleton";
+
+import { useMemo } from "react";
 import { useAuthStore } from "@/store/useAuthStore";
+import { useRQCodes } from "@/hooks/useRQCodes";
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from "@/components/ui/card";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Analytics() {
-    const [loading, setLoading] = useState(true);
-    const [rqData, setRqData] = useState<any[]>([]);
     const { user } = useAuthStore();
+    const { rqCodes, isLoading } = useRQCodes(user?.id);
 
-    useEffect(() => {
-        async function fetchData() {
-            if (!user) return;
-            try {
-                const response = await tables.listRows({
-                    databaseId: DATABASE_ID,
-                    tableId: COLLECTION_ID,
-                    queries: [Query.equal("userId", user.$id), Query.orderDesc("scanCount"), Query.limit(5)]
-                });
+    const rqData = useMemo(() => {
+        if (!rqCodes) return [];
+        return [...rqCodes]
+            .sort((a, b) => (b.scanCount || 0) - (a.scanCount || 0))
+            .slice(0, 5)
+            .map((doc) => ({
+                name: `/${doc.slug}`,
+                scans: doc.scanCount,
+                fullSlug: doc.slug,
+            }));
+    }, [rqCodes]);
 
-                // Format data for chart
-                const formattedData = response.rows.map(doc => ({
-                    name: `/${doc.slug}`,
-                    scans: doc.scanCount,
-                    fullSlug: doc.slug
-                }));
-                setRqData(formattedData);
-
-            } catch (err) {
-                console.error(err);
-            } finally {
-                setLoading(false);
-            }
-        }
-        fetchData();
-    }, []);
-
-    if (loading) return (
-        <div className="space-y-6">
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
-                <Skeleton className="col-span-4 h-[400px] rounded-2xl bg-slate-200 dark:bg-slate-800" />
-                <Skeleton className="col-span-3 h-[400px] rounded-2xl bg-slate-200 dark:bg-slate-800" />
+    if (!user || isLoading) {
+        return (
+            <div className="space-y-6">
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
+                    <Skeleton className="col-span-4 h-[400px] rounded-2xl bg-zinc-800" />
+                    <Skeleton className="col-span-3 h-[400px] rounded-2xl bg-zinc-800" />
+                </div>
             </div>
-        </div>
-    );
+        );
+    }
 
     return (
         <div className="space-y-6">
+            <div>
+                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-50">
+                    Analytics
+                </h1>
+                <p className="text-sm text-zinc-400 mt-1">
+                    Scan activity across your top-performing RQ codes.
+                </p>
+            </div>
+
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
-                {/* Top RQs Chart */}
-                <Card className="col-span-4 bg-slate-200 dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                <Card className="col-span-4 bg-zinc-900/60 border-zinc-800 rounded-2xl">
                     <CardHeader>
-                        <CardTitle className="text-slate-900 dark:text-white">Top Performing RQs</CardTitle>
-                        <CardDescription className="text-slate-500 dark:text-slate-400">
+                        <CardTitle className="text-zinc-50 text-lg">
+                            Top Performing RQs
+                        </CardTitle>
+                        <CardDescription className="text-zinc-400">
                             Your content with the most engagement.
                         </CardDescription>
                     </CardHeader>
@@ -66,38 +68,37 @@ export default function Analytics() {
                                     <BarChart data={rqData}>
                                         <XAxis
                                             dataKey="name"
-                                            stroke="#94a3b8"
+                                            stroke="#71717a"
                                             fontSize={12}
                                             tickLine={false}
                                             axisLine={false}
                                         />
                                         <YAxis
-                                            stroke="#94a3b8"
+                                            stroke="#71717a"
                                             fontSize={12}
                                             tickLine={false}
                                             axisLine={false}
                                             allowDecimals={false}
                                         />
                                         <Tooltip
-                                            cursor={{ fill: 'rgba(148, 163, 184, 0.1)' }}
+                                            cursor={{ fill: "rgba(161, 161, 170, 0.08)" }}
                                             contentStyle={{
-                                                borderRadius: '12px',
-                                                border: '1px solid rgba(255,255,255,0.1)',
-                                                backgroundColor: '#0f172a', /* slate-900 */
-                                                color: '#f8fafc',
-                                                boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)'
+                                                borderRadius: "12px",
+                                                border: "1px solid #27272a",
+                                                backgroundColor: "#18181b",
+                                                color: "#fafafa",
                                             }}
                                         />
                                         <Bar
                                             dataKey="scans"
-                                            fill="#3b82f6"
-                                            radius={[4, 4, 0, 0]}
+                                            fill="#fafafa"
+                                            radius={[6, 6, 0, 0]}
                                             barSize={40}
                                         />
                                     </BarChart>
                                 </ResponsiveContainer>
                             ) : (
-                                <div className="h-full flex items-center justify-center text-slate-400">
+                                <div className="h-full flex items-center justify-center text-zinc-500 text-sm">
                                     No scan data available yet.
                                 </div>
                             )}
@@ -105,30 +106,44 @@ export default function Analytics() {
                     </CardContent>
                 </Card>
 
-                {/* Placeholder for Recent Activity or Other Stats */}
-                <Card className="col-span-3 bg-slate-200 dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                <Card className="col-span-3 bg-zinc-900/60 border-zinc-800 rounded-2xl">
                     <CardHeader>
-                        <CardTitle className="text-slate-900 dark:text-white">Activity Summary</CardTitle>
-                        <CardDescription className="text-slate-500 dark:text-slate-400">
+                        <CardTitle className="text-zinc-50 text-lg">
+                            Activity Summary
+                        </CardTitle>
+                        <CardDescription className="text-zinc-400">
                             Quick insights into your performance.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <div className="space-y-6">
+                        <div className="space-y-5">
                             {rqData.slice(0, 3).map((item, index) => (
-                                <div key={item.fullSlug} className="flex items-center">
-                                    <div className="ml-4 space-y-1">
-                                        <p className="text-sm font-medium leading-none text-slate-900 dark:text-slate-100">{item.name}</p>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400">{item.scans} total scans</p>
+                                <div
+                                    key={item.fullSlug}
+                                    className="flex items-center justify-between py-2 border-b border-zinc-800/80 last:border-0"
+                                >
+                                    <div className="space-y-1">
+                                        <p className="text-sm font-mono font-medium text-zinc-100">
+                                            {item.name}
+                                        </p>
+                                        <p className="text-xs text-zinc-400">
+                                            {item.scans} total scans
+                                        </p>
                                     </div>
-                                    <div className="ml-auto font-medium text-slate-900 dark:text-slate-100">#{index + 1}</div>
+                                    <div className="font-mono text-xs px-2.5 py-1 rounded-md bg-zinc-800 text-zinc-200">
+                                        #{index + 1}
+                                    </div>
                                 </div>
                             ))}
-                            {rqData.length === 0 && <div className="text-slate-400 text-sm">No activity to show.</div>}
+                            {rqData.length === 0 && (
+                                <div className="text-zinc-500 text-sm">
+                                    No activity to show.
+                                </div>
+                            )}
                         </div>
                     </CardContent>
                 </Card>
             </div>
         </div>
-    )
+    );
 }

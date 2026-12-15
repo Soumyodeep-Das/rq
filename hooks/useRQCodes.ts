@@ -1,61 +1,64 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { tables, DATABASE_ID, COLLECTION_ID, client } from "@/lib/appwrite";
-import { Query } from "appwrite";
-import { useEffect } from "react";
 import { toast } from "sonner";
-import { RQCode } from "@/types";
+import type { RQCode } from "@/types";
 
 export function useRQCodes(userId?: string) {
-    const queryClient = useQueryClient();
     const queryKey = ["rqCodes", userId];
 
     const { data: rqCodes, isLoading, error } = useQuery<RQCode[], Error>({
         queryKey,
         queryFn: async () => {
             if (!userId) return [];
-            const response = await tables.listRows(
-                DATABASE_ID,
-                COLLECTION_ID,
-                [Query.equal("userId", userId), Query.orderDesc("$createdAt")]
-            );
-            return response.rows as unknown as RQCode[];
+            const res = await fetch("/api/rq", { cache: "no-store" });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to load RQ codes");
+            }
+            return data.rqCodes as RQCode[];
         },
         enabled: !!userId,
     });
 
-    // Realtime Subscription
-    useEffect(() => {
-        if (!userId) return;
-
-        const unsubscribe = client.subscribe(
-            `databases.${DATABASE_ID}.collections.${COLLECTION_ID}.documents`,
-            (response) => {
-                if (response.events.some(event => event.includes("create") || event.includes("update") || event.includes("delete"))) {
-                    // Optimistic updates are hard with list filtering, so invalidation is safer and easier.
-                    // Appwrite Realtime is fast enough.
-                    queryClient.invalidateQueries({ queryKey });
-                }
-            }
-        );
-
-        return () => {
-            unsubscribe();
-        };
-    }, [userId, queryClient, queryKey]);
-
     return { rqCodes, isLoading, error };
 }
 
+export function useCreateRQ() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (payload: {
+            content: string;
+            contentType: "url" | "text";
+            qrOptions: string;
+        }) => {
+            const res = await fetch("/api/rq", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to create RQ Code");
+            }
+            return data.rqCode as RQCode;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["rqCodes"] });
+        },
+        onError: (err: Error) => {
+            toast.error(err.message || "Failed to create RQ Code");
+        },
+    });
+}
 
 export function useDeleteRQ() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async (id: string) => {
-            await tables.deleteRow(
-                DATABASE_ID,
-                COLLECTION_ID,
-                id
-            );
+            const res = await fetch(`/api/rq/${id}`, { method: "DELETE" });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to delete");
+            }
         },
         onSuccess: () => {
             toast.success("RQ Code deleted successfully");
@@ -63,20 +66,30 @@ export function useDeleteRQ() {
         },
         onError: (err: Error) => {
             toast.error(err.message || "Failed to delete");
-        }
+        },
     });
 }
 
 export function useUpdateRQ() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async ({ id, data }: { id: string; data: Partial<RQCode> }) => {
-            return await tables.updateRow(
-                DATABASE_ID,
-                COLLECTION_ID,
-                id,
-                data
-            );
+        mutationFn: async ({
+            id,
+            data,
+        }: {
+            id: string;
+            data: Partial<Pick<RQCode, "content" | "contentType" | "isActive" | "qrOptions">>;
+        }) => {
+            const res = await fetch(`/api/rq/${id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data),
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                throw new Error(json.error || "Failed to update");
+            }
+            return json.rqCode as RQCode;
         },
         onSuccess: () => {
             toast.success("Updated successfully");
@@ -84,6 +97,6 @@ export function useUpdateRQ() {
         },
         onError: (err: Error) => {
             toast.error(err.message || "Failed to update");
-        }
+        },
     });
 }

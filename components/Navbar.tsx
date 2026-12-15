@@ -1,31 +1,54 @@
 "use client";
+
+import { useEffect } from "react";
 import Link from "next/link";
 import { QrCode } from "lucide-react";
+import { useAuthStore } from "@/store/useAuthStore";
 
 export const Navbar = () => {
+    const { user, loading, fetchUser } = useAuthStore();
+
+    useEffect(() => {
+        fetchUser();
+    }, [fetchUser]);
+
     return (
-        <nav className="fixed w-full z-50 top-0 border-b border-white/5 bg-slate-950/80 backdrop-blur-md">
-            <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-                <Link href="/" className="flex items-center gap-2 font-bold text-xl tracking-tight text-white cursor-pointer">
-                    <div className="text-cyan-400">
-                        <QrCode size={24} />
-                    </div>
+        <header className="sticky top-0 z-50 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+            <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
+                <Link
+                    href="/"
+                    className="flex items-center gap-2.5 font-semibold text-base tracking-tight text-zinc-50"
+                >
+                    <QrCode size={20} className="text-zinc-50" aria-hidden="true" />
                     <span>RQ Code</span>
                 </Link>
-                <div className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-400">
-                    <Link href="/#features" className="hover:text-cyan-400 transition-colors">Features</Link>
-                    <Link href="/#how-it-works" className="hover:text-cyan-400 transition-colors">How it Works</Link>
-                    <Link href="/#tech" className="hover:text-cyan-400 transition-colors">Tech Stack</Link>
-                </div>
-                <div className="flex gap-4">
-                    <Link href="/login" className="px-4 py-2 text-sm font-medium hover:text-white transition-colors flex items-center">
-                        Log in
-                    </Link>
-                    <Link href="/signup" className="px-4 py-2 text-sm font-medium bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-full transition-all shadow-[0_0_15px_rgba(6,182,212,0.5)] flex items-center">
-                        Get Started
-                    </Link>
-                </div>
+
+                <nav aria-label="Primary" className="flex items-center gap-3">
+                    {!loading && user ? (
+                        <Link
+                            href="/dashboard"
+                            className="h-9 px-4 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 text-sm font-medium inline-flex items-center transition-colors"
+                        >
+                            Dashboard
+                        </Link>
+                    ) : (
+                        <>
+                            <Link
+                                href="/login"
+                                className="h-9 px-3.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 inline-flex items-center transition-colors"
+                            >
+                                Log in
+                            </Link>
+                            <Link
+                                href="/signup"
+                                className="h-9 px-4 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 text-sm font-medium inline-flex items-center transition-colors"
+                            >
+                                Sign up
+                            </Link>
+                        </>
+                    )}
+                </nav>
             </div>
-        </nav>
+        </header>
     );
 };

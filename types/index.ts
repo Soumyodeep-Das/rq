@@ -1,5 +1,3 @@
-import { Models } from "appwrite";
-
 export interface QRStyleOptions {
     dotsColor?: string;
     dotsType?: string;
@@ -8,12 +6,28 @@ export interface QRStyleOptions {
     cornerColor?: string;
 }
 
-export interface RQCode extends Models.Document {
+export interface User {
+    id: string;
+    name: string;
+    email: string;
+    createdAt: string;
+}
+
+export interface RQCode {
+    id: string;
+    userId: string;
     slug: string;
     isActive: boolean;
     content: string;
-    contentType: 'url' | 'text';
+    contentType: "url" | "text";
     qrOptions: string; // JSON string of QRStyleOptions
     scanCount: number;
-    userId: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface HeroQRDraft {
+    content: string;
+    contentType: "url" | "text";
+    qrOptions: QRStyleOptions;
 }

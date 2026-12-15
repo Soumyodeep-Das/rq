@@ -1,207 +1,208 @@
 "use client";
+
 import { useState } from "react";
-import { tables, DATABASE_ID, COLLECTION_ID } from "@/lib/appwrite";
-import { ID } from "appwrite";
 import { useRouter } from "next/navigation";
-import { nanoid } from "nanoid";
-import QRStyleControls, { QRStyleState, DotType, CornerSquareType } from "@/components/QRStyleControls";
+import QRStyleControls, { QRStyleState } from "@/components/QRStyleControls";
 import StyledQRCode from "@/components/StyledQRCode";
 import { Loader2, ArrowLeft } from "lucide-react";
 import { useAuthStore } from "@/store/useAuthStore";
+import { useCreateRQ } from "@/hooks/useRQCodes";
+import { toast } from "sonner";
 
 export default function CreateRQ() {
     const { user } = useAuthStore();
+    const createMutation = useCreateRQ();
     const [content, setContent] = useState("");
     const [contentType, setContentType] = useState<"url" | "text">("url");
-    const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
-    // Style State
     const [qrStyle, setQrStyle] = useState<QRStyleState>({
-        dotsColor: "#000000",
+        dotsColor: "#09090b",
         dotsType: "extra-rounded",
         bgColor: "#ffffff",
         cornerType: "extra-rounded",
-        cornerColor: "#000000"
+        cornerColor: "#09090b",
     });
 
     const router = useRouter();
 
-    async function handleCreate(e: any) {
+    async function handleCreate(e: React.FormEvent) {
         e.preventDefault();
-        setLoading(true);
         setError("");
 
         if (!user) {
             setError("You must be logged in to create a code");
-            setLoading(false);
             return;
         }
 
         try {
-            const slug = nanoid(6);
-
-            // Serialize options
-            const qrOptions = JSON.stringify(qrStyle);
-
-            await tables.createRow({
-                databaseId: DATABASE_ID,
-                tableId: COLLECTION_ID,
-                rowId: ID.unique(),
-                data: {
-                    userId: user.$id,
-                    slug: slug,
-                    content: content,
-                    contentType: contentType,
-                    isActive: true,
-                    scanCount: 0,
-                    qrOptions: qrOptions // Saving the style
-                }
+            await createMutation.mutateAsync({
+                content,
+                contentType,
+                qrOptions: JSON.stringify(qrStyle),
             });
-
+            toast.success("RQ Code created!");
             router.push("/dashboard/manage");
-        } catch (err: any) {
-            console.error(err);
-            setError(err.message || "Failed to create RQ Code");
-        } finally {
-            setLoading(false);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Failed to create RQ Code");
         }
     }
 
     return (
-        <div className="min-h-[calc(100vh-4rem)] p-4 md:p-8 max-w-7xl mx-auto space-y-6">
-            <div className="flex items-center gap-4">
+        <div className="space-y-6">
+            <div className="flex items-center gap-3">
                 <button
+                    type="button"
                     onClick={() => router.back()}
-                    className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors text-slate-500"
+                    className="p-2 hover:bg-zinc-800 rounded-lg transition-colors text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                    aria-label="Go back"
                 >
-                    <ArrowLeft size={20} />
+                    <ArrowLeft size={18} />
                 </button>
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-white">Create New RQ</h1>
-                    <p className="text-slate-200 dark:text-slate-400">
-                        Set up your content and style.
+                    <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
+                        Create New RQ
+                    </h1>
+                    <p className="text-sm text-zinc-400">
+                        Set up your variable content and QR style.
                     </p>
                 </div>
             </div>
 
-            <div className="flex flex-col lg:flex-row gap-8">
-                {/* Left: Preview Section - Sticky on Desktop */}
-                <div className="lg:w-1/3 order-2 lg:order-1">
-                    <div className="sticky top-8 space-y-4">
-                        <div className="bg-slate-900/5 dark:bg-black/20 p-8 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center gap-6 backdrop-blur-sm">
-                            <div className="bg-white p-4 rounded-xl shadow-sm ring-1 ring-black/5">
-                                <StyledQRCode
-                                    data={content || "https://rqcode.example.com"}
-                                    dotsOptions={{
-                                        color: qrStyle.dotsColor,
-                                        type: qrStyle.dotsType,
-                                    }}
-                                    backgroundOptions={{
-                                        color: qrStyle.bgColor
-                                    }}
-                                    cornersSquareOptions={{
-                                        type: qrStyle.cornerType,
-                                        color: qrStyle.cornerColor
-                                    }}
-                                />
-                            </div>
-                            <p className="text-sm text-slate-200 text-center font-medium">
-                                Live Preview
-                            </p>
+            <div className="grid lg:grid-cols-[340px_1fr] gap-6 items-start">
+                <div className="order-2 lg:order-1 lg:sticky lg:top-20">
+                    <div className="bg-zinc-900/60 p-6 rounded-2xl border border-zinc-800 flex flex-col items-center justify-center gap-5">
+                        <div
+                            className="p-3 rounded-2xl border border-zinc-800 shadow-sm"
+                            style={{ backgroundColor: qrStyle.bgColor }}
+                        >
+                            <StyledQRCode
+                                data={content || "https://example.com"}
+                                width={220}
+                                height={220}
+                                dotsOptions={{
+                                    color: qrStyle.dotsColor,
+                                    type: qrStyle.dotsType,
+                                }}
+                                backgroundOptions={{
+                                    color: qrStyle.bgColor,
+                                }}
+                                cornersSquareOptions={{
+                                    type: qrStyle.cornerType,
+                                    color: qrStyle.cornerColor,
+                                }}
+                            />
                         </div>
+                        <p className="text-xs font-mono uppercase tracking-wider text-zinc-500">
+                            Live Preview
+                        </p>
                     </div>
                 </div>
 
-                {/* Right: Form Section */}
-                <div className="lg:w-2/3 order-1 lg:order-2">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 md:p-8">
+                <div className="order-1 lg:order-2">
+                    <div className="bg-zinc-900/60 rounded-2xl border border-zinc-800 p-6 sm:p-8">
                         {error && (
-                            <div className="mb-6 p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm font-medium">
+                            <div
+                                role="alert"
+                                className="mb-6 p-3.5 rounded-xl bg-red-950/60 border border-red-500/30 text-red-300 text-sm font-medium"
+                            >
                                 {error}
                             </div>
                         )}
 
                         <form onSubmit={handleCreate} className="space-y-8">
-                            {/* Content Settings */}
                             <div className="space-y-4">
-                                <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-100 dark:border-slate-800 pb-2">1. Content</h3>
+                                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-800 pb-2">
+                                    1. Content
+                                </h2>
 
-                                <div className="space-y-3">
-                                    <label className="text-sm font-medium leading-none text-slate-900 dark:text-slate-200">Content Type</label>
-                                    <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <span className="text-xs font-medium text-zinc-400 block">
+                                        Content Type
+                                    </span>
+                                    <div className="inline-flex rounded-lg bg-zinc-950 p-1 border border-zinc-800">
                                         <button
                                             type="button"
                                             onClick={() => setContentType("url")}
-                                            className={`py-2.5 px-4 rounded-xl text-sm font-medium transition-all border ${contentType === "url"
-                                                ? "bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-500/20"
-                                                : "bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
-                                                }`}
+                                            className={`px-4 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                                                contentType === "url"
+                                                    ? "bg-zinc-800 text-zinc-50"
+                                                    : "text-zinc-400 hover:text-zinc-200"
+                                            }`}
                                         >
                                             URL Redirect
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => setContentType("text")}
-                                            className={`py-2.5 px-4 rounded-xl text-sm font-medium transition-all border ${contentType === "text"
-                                                ? "bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-500/20"
-                                                : "bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
-                                                }`}
+                                            className={`px-4 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                                                contentType === "text"
+                                                    ? "bg-zinc-800 text-zinc-50"
+                                                    : "text-zinc-400 hover:text-zinc-200"
+                                            }`}
                                         >
                                             Plain Text
                                         </button>
                                     </div>
                                 </div>
 
-                                <div className="space-y-3">
-                                    <label className="text-sm font-medium leading-none text-slate-900 dark:text-slate-200">
+                                <div className="space-y-2">
+                                    <label
+                                        htmlFor="create-rq-content"
+                                        className="text-sm font-medium text-zinc-200 block"
+                                    >
                                         {contentType === "url" ? "Destination URL" : "Text Content"}
                                     </label>
                                     {contentType === "url" ? (
                                         <input
+                                            id="create-rq-content"
+                                            name="content"
                                             type="url"
                                             required
                                             placeholder="https://example.com"
                                             value={content}
                                             onChange={(e) => setContent(e.target.value)}
-                                            className="flex h-11 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-all"
+                                            className="flex h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors"
                                         />
                                     ) : (
                                         <textarea
+                                            id="create-rq-content"
+                                            name="content"
                                             required
                                             placeholder="Enter your message here..."
                                             rows={4}
                                             value={content}
                                             onChange={(e) => setContent(e.target.value)}
-                                            className="flex w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-all resize-none"
+                                            className="flex w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors resize-y"
                                         />
                                     )}
                                 </div>
                             </div>
 
-                            {/* Styling Settings */}
-                            <div className="space-y-4 pt-6">
-                                <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-100 dark:border-slate-800 pb-2">2. Custom Style</h3>
-                                <div className="bg-slate-50 dark:bg-slate-950/50 p-6 rounded-xl border border-slate-100 dark:border-slate-800">
+                            <div className="space-y-4">
+                                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-800 pb-2">
+                                    2. Custom Style
+                                </h2>
+                                <div className="bg-zinc-950/60 p-5 rounded-xl border border-zinc-800">
                                     <QRStyleControls style={qrStyle} onChange={setQrStyle} />
                                 </div>
                             </div>
 
-                            <div className="flex flex-col sm:flex-row gap-4 pt-6 border-t border-slate-100 dark:border-slate-800">
+                            <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-zinc-800">
                                 <button
                                     type="button"
                                     onClick={() => router.back()}
-                                    className="flex-1 py-3 px-4 rounded-xl text-sm font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all text-slate-700 dark:text-slate-200"
+                                    className="flex-1 h-11 px-4 rounded-xl text-sm font-medium bg-zinc-950 border border-zinc-800 hover:bg-zinc-800 transition-colors text-zinc-200 cursor-pointer"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
-                                    disabled={loading}
-                                    className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-70 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-blue-500/25 flex justify-center items-center gap-2"
+                                    disabled={createMutation.isPending}
+                                    className="flex-1 h-11 px-4 rounded-xl text-sm font-semibold text-zinc-950 bg-zinc-50 hover:bg-zinc-200 disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex justify-center items-center gap-2 cursor-pointer"
                                 >
-                                    {loading ? (
-                                        <Loader2 className="animate-spin w-5 h-5" />
+                                    {createMutation.isPending ? (
+                                        <Loader2 className="animate-spin w-4 h-4" />
                                     ) : (
                                         "Create RQ Code"
                                     )}

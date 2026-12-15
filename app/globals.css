@@ -47,41 +47,31 @@
   --color-slate-850: #151e2e;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* Slate 950 */
-    /* Slate 200 */
-  }
-}
-
 body {
   min-height: 100vh;
+  background-color: #09090b;
+  color: #f4f4f5;
+  color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background: radial-gradient(circle at 50% 0%, #0f172a 0%, #020617 100%);
-  }
-}
-
-/* Scrollbar Styling to match Landing */
+/* Scrollbar Styling */
 ::-webkit-scrollbar {
   width: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #020617;
+  background: #09090b;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #27272a;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #3f3f46;
 }
 
 :root {

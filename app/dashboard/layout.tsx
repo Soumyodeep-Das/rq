@@ -1,8 +1,8 @@
 "use client";
+
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { account } from "@/lib/appwrite";
 import { useAuthStore } from "@/store/useAuthStore";
 import {
     LayoutDashboard,
@@ -23,7 +23,7 @@ export default function DashboardLayout({
     children: React.ReactNode;
 }) {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-    const { user, fetchUser, loading } = useAuthStore();
+    const { user, fetchUser, logout, loading } = useAuthStore();
     const pathname = usePathname();
     const router = useRouter();
 
@@ -47,29 +47,25 @@ export default function DashboardLayout({
 
     async function handleLogout() {
         try {
-            await account.deleteSession({ sessionId: "current" });
+            await logout();
             router.push("/login");
-        } catch (err: any) {
-            toast.error(err.message || "Failed to logout");
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Failed to logout");
         }
     }
 
     return (
-        <div className="min-h-screen bg-slate-950 text-slate-200 flex flex-col md:flex-row font-sans selection:bg-cyan-500/30">
+        <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col md:flex-row font-sans selection:bg-zinc-700">
             {/* Sidebar for Desktop */}
-            <aside className="hidden md:flex flex-col w-64 bg-slate-900/50 backdrop-blur-md border-r border-white/5 fixed h-full z-20">
-                <div className="p-6 border-b border-white/5 h-16 flex items-center">
-                    <Link href="/" className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center text-cyan-400 font-bold text-lg">
-                            <QrCode size={24} />
-                        </div>
-                        <span className="text-xl font-bold tracking-tight text-white">
-                            RQ Code
-                        </span>
+            <aside className="hidden md:flex flex-col w-60 bg-zinc-950 border-r border-zinc-800/80 fixed h-full z-20">
+                <div className="px-6 border-b border-zinc-800/80 h-14 flex items-center">
+                    <Link href="/" className="flex items-center gap-2.5 font-semibold text-base tracking-tight text-zinc-50">
+                        <QrCode size={20} className="text-zinc-50" aria-hidden="true" />
+                        <span>RQ Code</span>
                     </Link>
                 </div>
 
-                <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+                <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
                     {navItems.map((item) => {
                         const Icon = item.icon;
                         const isActive = pathname === item.href;
@@ -78,68 +74,63 @@ export default function DashboardLayout({
                                 key={item.href}
                                 href={item.href}
                                 className={cn(
-                                    "flex items-center gap-3 px-4 py-3 rounded-xl transition-all",
+                                    "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors",
                                     isActive
-                                        ? "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium shadow-[0_0_15px_rgba(6,182,212,0.1)]"
-                                        : "text-slate-400 hover:bg-white/5 hover:text-white"
+                                        ? "bg-zinc-800 text-zinc-50 border border-zinc-700/80 font-medium"
+                                        : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
                                 )}
                             >
-                                <Icon size={20} />
+                                <Icon size={18} aria-hidden="true" />
                                 {item.label}
                             </Link>
                         );
                     })}
                 </nav>
 
-                <div className="p-4 border-t border-white/5">
+                <div className="p-3 border-t border-zinc-800/80">
                     <button
+                        type="button"
                         onClick={handleLogout}
-                        className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all font-medium"
+                        className="flex w-full items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm text-zinc-400 hover:text-red-400 hover:bg-red-950/40 transition-colors font-medium cursor-pointer"
                     >
-                        <LogOut size={20} />
+                        <LogOut size={18} aria-hidden="true" />
                         Logout
                     </button>
                 </div>
             </aside>
 
             {/* Main Content Area */}
-            <div className="flex-1 md:ml-64 flex flex-col min-h-screen bg-slate-950">
-                {/* Navbar */}
+            <div className="flex-1 md:ml-60 flex flex-col min-h-screen bg-zinc-950">
                 <DashboardNavbar
                     onMenuClick={() => setIsMobileMenuOpen(true)}
                     user={user}
                 />
 
-                {/* Content */}
-                <main className="flex-1 p-4 md:p-6 overflow-x-hidden relative">
-                    {/* Background Glow */}
-                    <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-cyan-500/5 rounded-full blur-[100px] pointer-events-none -z-10" />
-                    {children}
+                <main className="flex-1 p-5 md:p-8 overflow-x-hidden">
+                    <div className="max-w-6xl mx-auto">{children}</div>
                 </main>
             </div>
 
             {/* Mobile Sidebar Overlay */}
             {isMobileMenuOpen && (
-                <div className="md:hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="fixed inset-y-0 left-0 w-3/4 max-w-sm bg-slate-900 border-r border-white/10 shadow-2xl p-6 flex flex-col animate-in slide-in-from-left duration-200">
-                        <div className="flex justify-between items-center mb-6">
-                            <Link href="/" className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-lg flex items-center justify-center text-cyan-400 font-bold text-lg">
-                                    <QrCode size={24} />
-                                </div>
-                                <span className="text-xl font-bold text-white">
-                                    RQ Code
-                                </span>
+                <div className="md:hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm">
+                    <div className="fixed inset-y-0 left-0 w-3/4 max-w-xs bg-zinc-950 border-r border-zinc-800 shadow-2xl p-4 flex flex-col">
+                        <div className="flex justify-between items-center h-12 mb-4 px-2">
+                            <Link href="/" className="flex items-center gap-2.5 font-semibold text-base text-zinc-50">
+                                <QrCode size={20} aria-hidden="true" />
+                                <span>RQ Code</span>
                             </Link>
                             <button
+                                type="button"
                                 onClick={() => setIsMobileMenuOpen(false)}
-                                className="p-2 hover:bg-white/10 rounded-full text-slate-400 hover:text-white"
+                                className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-zinc-100"
+                                aria-label="Close navigation menu"
                             >
-                                <X size={24} />
+                                <X size={20} />
                             </button>
                         </div>
 
-                        <nav className="flex-1 space-y-2">
+                        <nav className="flex-1 space-y-1">
                             {navItems.map((item) => {
                                 const Icon = item.icon;
                                 const isActive = pathname === item.href;
@@ -149,25 +140,26 @@ export default function DashboardLayout({
                                         href={item.href}
                                         onClick={() => setIsMobileMenuOpen(false)}
                                         className={cn(
-                                            "flex items-center gap-3 px-4 py-3 rounded-xl transition-all",
+                                            "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors",
                                             isActive
-                                                ? "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium"
-                                                : "text-slate-400 hover:bg-white/5 hover:text-white"
+                                                ? "bg-zinc-800 text-zinc-50 border border-zinc-700/80 font-medium"
+                                                : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
                                         )}
                                     >
-                                        <Icon size={20} />
+                                        <Icon size={18} aria-hidden="true" />
                                         {item.label}
                                     </Link>
                                 );
                             })}
                         </nav>
 
-                        <div className="pt-6 border-t border-white/10">
+                        <div className="pt-4 border-t border-zinc-800">
                             <button
+                                type="button"
                                 onClick={handleLogout}
-                                className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all font-medium"
+                                className="flex w-full items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm text-zinc-400 hover:text-red-400 hover:bg-red-950/40 transition-colors font-medium"
                             >
-                                <LogOut size={20} />
+                                <LogOut size={18} aria-hidden="true" />
                                 Logout
                             </button>
                         </div>

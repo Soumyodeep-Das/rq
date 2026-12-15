@@ -10,35 +10,47 @@ interface AuthLayoutProps {
     linkHref: string;
 }
 
-export const AuthLayout = ({ title, subtitle, children, linkText, linkHref, linkActionText }: AuthLayoutProps) => (
-    <div className="w-full max-w-md animate-[fadeIn_0.5s_ease-out]">
+export const AuthLayout = ({
+    title,
+    subtitle,
+    children,
+    linkText,
+    linkHref,
+    linkActionText,
+}: AuthLayoutProps) => (
+    <div className="w-full max-w-md">
         <Link
             href="/"
-            className="mb-8 inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors text-sm font-medium group"
+            className="mb-6 inline-flex items-center gap-2 text-zinc-400 hover:text-zinc-100 transition-colors text-sm font-medium group"
         >
-            <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" /> Back to Home
+            <ArrowLeft
+                size={15}
+                className="group-hover:-translate-x-0.5 transition-transform"
+                aria-hidden="true"
+            />
+            Back to Home
         </Link>
 
-        <div className="bg-slate-950/70 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl relative overflow-hidden">
-            {/* Glow effect inside card */}
-            <div className="absolute -top-24 -right-24 w-48 h-48 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="bg-zinc-900/85 backdrop-blur-md border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-black/50">
+            <div className="mb-6">
+                <h1 className="text-2xl font-semibold tracking-tight text-zinc-50 mb-1.5">
+                    {title}
+                </h1>
+                <p className="text-sm text-zinc-400">{subtitle}</p>
+            </div>
 
-            <div className="relative z-10">
-                <div className="mb-8">
-                    <h2 className="text-3xl font-bold text-white mb-2">{title}</h2>
-                    <p className="text-slate-400">{subtitle}</p>
-                </div>
+            {children}
 
-                {children}
-
-                <div className="mt-8 pt-6 border-t border-white/5 text-center">
-                    <p className="text-slate-400 text-sm">
-                        {linkText}{' '}
-                        <Link href={linkHref} className="text-cyan-400 hover:text-cyan-300 font-medium hover:underline">
-                            {linkActionText}
-                        </Link>
-                    </p>
-                </div>
+            <div className="mt-6 pt-5 border-t border-zinc-800 text-center">
+                <p className="text-zinc-400 text-sm">
+                    {linkText}{" "}
+                    <Link
+                        href={linkHref}
+                        className="text-zinc-100 hover:text-white font-medium underline underline-offset-4"
+                    >
+                        {linkActionText}
+                    </Link>
+                </p>
             </div>
         </div>
     </div>
