@@ -132,7 +132,7 @@ export function HeroQRGenerator() {
     };
 
     return (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/85 backdrop-blur-md overflow-hidden shadow-2xl shadow-black/50">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/95 overflow-hidden shadow-2xl shadow-black/50">
             <div className="grid md:grid-cols-[1fr_340px]">
                 {/* Left Pane: Input & Style Controls */}
                 <form
@@ -155,11 +155,10 @@ export function HeroQRGenerator() {
                                         setContentType("url");
                                         if (savedRQ) setSavedRQ(null);
                                     }}
-                                    className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                                        contentType === "url"
-                                            ? "bg-zinc-800 text-zinc-50"
-                                            : "text-zinc-400 hover:text-zinc-200"
-                                    }`}
+                                    className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${contentType === "url"
+                                        ? "bg-zinc-800 text-zinc-50"
+                                        : "text-zinc-400 hover:text-zinc-200"
+                                        }`}
                                 >
                                     URL
                                 </button>
@@ -171,11 +170,10 @@ export function HeroQRGenerator() {
                                         setContentType("text");
                                         if (savedRQ) setSavedRQ(null);
                                     }}
-                                    className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                                        contentType === "text"
-                                            ? "bg-zinc-800 text-zinc-50"
-                                            : "text-zinc-400 hover:text-zinc-200"
-                                    }`}
+                                    className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${contentType === "text"
+                                        ? "bg-zinc-800 text-zinc-50"
+                                        : "text-zinc-400 hover:text-zinc-200"
+                                        }`}
                                 >
                                     Text
                                 </button>
@@ -250,11 +248,10 @@ export function HeroQRGenerator() {
                                                     }
                                                     aria-label={swatch.label}
                                                     title={swatch.label}
-                                                    className={`w-7 h-7 rounded-full border transition-transform cursor-pointer ${
-                                                        active
-                                                            ? "ring-2 ring-zinc-100 ring-offset-2 ring-offset-zinc-900 border-transparent scale-105"
-                                                            : "border-zinc-700 hover:scale-105"
-                                                    }`}
+                                                    className={`w-7 h-7 rounded-full border transition-transform cursor-pointer ${active
+                                                        ? "ring-2 ring-zinc-100 ring-offset-2 ring-offset-zinc-900 border-transparent scale-105"
+                                                        : "border-zinc-700 hover:scale-105"
+                                                        }`}
                                                     style={{ backgroundColor: swatch.value }}
                                                 />
                                             );
@@ -285,11 +282,10 @@ export function HeroQRGenerator() {
                                         <button
                                             type="button"
                                             onClick={() => updateStyle("bgColor", "#ffffff")}
-                                            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                                                qrStyle.bgColor === "#ffffff"
-                                                    ? "bg-zinc-800 text-zinc-50"
-                                                    : "text-zinc-400 hover:text-zinc-200"
-                                            }`}
+                                            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${qrStyle.bgColor === "#ffffff"
+                                                ? "bg-zinc-800 text-zinc-50"
+                                                : "text-zinc-400 hover:text-zinc-200"
+                                                }`}
                                         >
                                             Light
                                         </button>
@@ -301,11 +297,10 @@ export function HeroQRGenerator() {
                                                     updateStyle("dotsColor", "#fafafa");
                                                 }
                                             }}
-                                            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                                                qrStyle.bgColor !== "#ffffff"
-                                                    ? "bg-zinc-800 text-zinc-50"
-                                                    : "text-zinc-400 hover:text-zinc-200"
-                                            }`}
+                                            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${qrStyle.bgColor !== "#ffffff"
+                                                ? "bg-zinc-800 text-zinc-50"
+                                                : "text-zinc-400 hover:text-zinc-200"
+                                                }`}
                                         >
                                             Dark
                                         </button>
@@ -324,11 +319,10 @@ export function HeroQRGenerator() {
                                                 key={opt.value}
                                                 type="button"
                                                 onClick={() => updateStyle("dotsType", opt.value)}
-                                                className={`px-2.5 py-1.5 rounded-lg text-xs border transition-colors cursor-pointer ${
-                                                    qrStyle.dotsType === opt.value
-                                                        ? "bg-zinc-800 border-zinc-600 text-zinc-50 font-medium"
-                                                        : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200"
-                                                }`}
+                                                className={`px-2.5 py-1.5 rounded-lg text-xs border transition-colors cursor-pointer ${qrStyle.dotsType === opt.value
+                                                    ? "bg-zinc-800 border-zinc-600 text-zinc-50 font-medium"
+                                                    : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                                                    }`}
                                             >
                                                 {opt.label}
                                             </button>
@@ -346,11 +340,10 @@ export function HeroQRGenerator() {
                                                 key={opt.value}
                                                 type="button"
                                                 onClick={() => updateStyle("cornerType", opt.value)}
-                                                className={`px-2.5 py-1.5 rounded-lg text-xs border transition-colors cursor-pointer ${
-                                                    qrStyle.cornerType === opt.value
-                                                        ? "bg-zinc-800 border-zinc-600 text-zinc-50 font-medium"
-                                                        : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200"
-                                                }`}
+                                                className={`px-2.5 py-1.5 rounded-lg text-xs border transition-colors cursor-pointer ${qrStyle.cornerType === opt.value
+                                                    ? "bg-zinc-800 border-zinc-600 text-zinc-50 font-medium"
+                                                    : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                                                    }`}
                                             >
                                                 {opt.label}
                                             </button>

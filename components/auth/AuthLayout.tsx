@@ -31,7 +31,7 @@ export const AuthLayout = ({
             Back to Home
         </Link>
 
-        <div className="bg-zinc-900/85 backdrop-blur-md border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-black/50">
+        <div className="bg-zinc-900/95 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-black/50">
             <div className="mb-6">
                 <h1 className="text-2xl font-semibold tracking-tight text-zinc-50 mb-1.5">
                     {title}

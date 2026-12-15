@@ -28,7 +28,7 @@ export interface BoxesProps extends React.HTMLAttributes<HTMLDivElement> {
     opacity?: number;
     /** Hold the current frame. */
     paused?: boolean;
-    /** Render scale from 0.25 to 1 (DPR capped at 2x). */
+    /** Render scale from 0.25 to 1 (DPR capped at 1.5x). */
     quality?: number;
     /** Pointer influence radius in CSS pixels. */
     radius?: number;
@@ -52,15 +52,13 @@ const DEFAULT_COLORS = ["#7dd3fc", "#a5b4fc", "#f9a8d4", "#fde68a"];
 
 const VERTEX_SHADER = `#version 300 es
 in vec2 a_pos;
-out vec2 v_uv;
 void main() {
-    v_uv = a_pos * 0.5 + 0.5;
     gl_Position = vec4(a_pos, 0.0, 1.0);
 }
 `;
 
 const FRAGMENT_SHADER = `#version 300 es
-precision highp float;
+precision mediump float;
 
 out vec4 fragColor;
 
@@ -102,29 +100,27 @@ vec2 hash22(vec2 p) {
     return fract((p3.xx + p3.yz) * p3.zy);
 }
 
-vec2 tileToScreen(vec2 uv, float z, float halfW, float halfH, float hScale) {
+vec2 tileToScreen(vec2 uv, float halfW, float halfH) {
     return vec2(
         (uv.x - uv.y) * halfW,
-        (uv.x + uv.y) * halfH + z * hScale
+        (uv.x + uv.y) * halfH
     );
 }
 
 float smoothPulse(float phase) {
-    // Smooth asymmetric rise (~1.5s) and slower settle
     float p = fract(phase);
     float rise = smoothstep(0.0, 0.24, p);
     float settle = 1.0 - smoothstep(0.28, 0.86, p);
     return rise * settle;
 }
 
-void tileProps(vec2 ij, float halfW, float halfH, float hScale, out float h, out vec3 col, out float colorAmt) {
+void tileProps(vec2 ij, float halfW, float halfH, out float h, out vec3 col, out float colorAmt) {
     vec2 r = hash22(ij);
     float r3 = hash12(ij + vec2(41.7, 19.3));
 
-    // Autonomous lifting
     float autoWave = 0.0;
     if (u_activity > 0.001) {
-        float threshold = clamp(0.16 * u_activity, 0.0, 0.65);
+        float threshold = min(0.65, 0.16 * u_activity);
         if (r.x < threshold) {
             float rate = mix(0.14, 0.26, r.y);
             float pulse = smoothPulse(u_time * rate + r3 * 10.0);
@@ -132,26 +128,32 @@ void tileProps(vec2 ij, float halfW, float halfH, float hScale, out float h, out
         }
     }
 
-    // Tile center in CSS px relative to viewport center
-    vec2 centerPx = tileToScreen(ij + 0.5, 0.0, halfW, halfH, hScale);
+    vec2 centerPx = tileToScreen(ij + 0.5, halfW, halfH);
 
-    // Pointer hill
     float pointerLift = 0.0;
     if (u_pointerActive > 0.001) {
-        float d = length(centerPx - u_pointer);
-        float falloff = exp(-(d * d) / max(1.0, u_radius * u_radius * 0.55));
-        pointerLift = falloff * u_pointerActive;
+        vec2 dp = centerPx - u_pointer;
+        float d2 = dot(dp, dp);
+        float r2 = max(1.0, u_radius * u_radius * 0.55);
+        if (d2 < r2 * 4.5) {
+            pointerLift = exp(-d2 / r2) * u_pointerActive;
+        }
     }
 
-    // Press ripple ring
     float rippleLift = 0.0;
-    float age = u_time - u_rippleTime;
-    if (u_rippleTime > 0.0 && age >= 0.0 && age < 2.2) {
-        float d = length(centerPx - u_ripplePos);
-        float ringR = age * 360.0;
-        float band = exp(-pow((d - ringR) / 72.0, 2.0));
-        float decay = 1.0 - smoothstep(0.4, 2.2, age);
-        rippleLift = band * decay * 0.95;
+    if (u_rippleTime >= 0.0) {
+        float age = u_time - u_rippleTime;
+        if (age >= 0.0 && age < 2.2) {
+            float d = length(centerPx - u_ripplePos);
+            float ringR = age * 360.0 * u_dpr;
+            float bandW = 72.0 * u_dpr;
+            float diff = d - ringR;
+            if (abs(diff) < bandW * 2.5) {
+                float band = exp(-(diff * diff) / (bandW * bandW));
+                float decay = 1.0 - smoothstep(0.4, 2.2, age);
+                rippleLift = band * decay * 0.95;
+            }
+        }
     }
 
     float rawLift = max(autoWave, max(pointerLift, rippleLift));
@@ -162,7 +164,80 @@ void tileProps(vec2 ij, float halfW, float halfH, float hScale, out float h, out
     col = u_palette[idx].rgb;
 }
 
-vec4 shadePixel(vec2 fragPx) {
+void testCandidate(
+    vec2 ij,
+    float u0,
+    float v0,
+    float halfW,
+    float halfH,
+    float sinT,
+    float cosT,
+    float dzPerZ,
+    inout float bestDist,
+    inout int bestFace,
+    inout float bestEdge,
+    inout vec3 bestCol,
+    inout float bestColorAmt
+) {
+    float h;
+    vec3 col;
+    float amt;
+    tileProps(ij, halfW, halfH, h, col, amt);
+
+    if (h <= 0.002) return;
+    float hDz = h * dzPerZ;
+
+    // 1. Top face: z = h
+    float tu = u0 - hDz - ij.x;
+    float tv = v0 - hDz - ij.y;
+    if (tu >= 0.0 && tu <= 1.0 && tv >= 0.0 && tv <= 1.0) {
+        float dist = ((ij.x + tu) + (ij.y + tv)) * cosT - h * sinT;
+        if (dist < bestDist) {
+            bestDist = dist;
+            bestFace = 1;
+            bestEdge = min(min(tu, 1.0 - tu), min(tv, 1.0 - tv));
+            bestCol = col;
+            bestColorAmt = amt;
+        }
+    }
+
+    // 2. Left-front face: u = ij.x, v in [ij.y, ij.y+1], z in [0, h]
+    float lDz = u0 - ij.x;
+    if (lDz >= 0.0 && lDz <= hDz) {
+        float lv = v0 - lDz - ij.y;
+        float lz = lDz / max(0.0001, dzPerZ);
+        if (lv >= 0.0 && lv <= 1.0 && lz >= 0.0 && lz <= h) {
+            float dist = (ij.x + (ij.y + lv)) * cosT - lz * sinT;
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestFace = 2;
+                bestEdge = min(min(lv, 1.0 - lv), min(lz, h - lz) * dzPerZ);
+                bestCol = col;
+                bestColorAmt = amt;
+            }
+        }
+    }
+
+    // 3. Right-front face: v = ij.y, u in [ij.x, ij.x+1], z in [0, h]
+    float rDz = v0 - ij.y;
+    if (rDz >= 0.0 && rDz <= hDz) {
+        float ru = u0 - rDz - ij.x;
+        float rz = rDz / max(0.0001, dzPerZ);
+        if (ru >= 0.0 && ru <= 1.0 && rz >= 0.0 && rz <= h) {
+            float dist = ((ij.x + ru) + ij.y) * cosT - rz * sinT;
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestFace = 3;
+                bestEdge = min(min(ru, 1.0 - ru), min(rz, h - rz) * dzPerZ);
+                bestCol = col;
+                bestColorAmt = amt;
+            }
+        }
+    }
+}
+
+void main() {
+    vec2 fragPx = gl_FragCoord.xy;
     float halfW = max(8.0, u_size * 0.5) * u_dpr;
     float sinT = sin(u_tilt);
     float cosT = cos(u_tilt);
@@ -170,115 +245,92 @@ vec4 shadePixel(vec2 fragPx) {
     float hScale = halfW * 1.41421356 * cosT;
     float dzPerZ = hScale / (2.0 * halfH);
 
-    // Convert pixel coordinates to centered CSS-scaled coordinates (y-up)
-    vec2 centered = vec2(fragPx.x - u_res.x * 0.5, fragPx.y - u_res.y * 0.5);
-
-    // Ground plane (z = 0) isometric coordinates
+    vec2 centered = fragPx - u_res * 0.5;
     float u0 = 0.5 * (centered.x / halfW + centered.y / halfH);
     float v0 = 0.5 * (centered.y / halfH - centered.x / halfW);
 
     float ci = floor(u0);
     float cj = floor(v0);
 
-    // Nearest hit tracking (smaller camDist is closer to camera)
-    float bestDist = 1e9;
-    int bestFace = 0; // 0 = ground, 1 = top, 2 = left (-u), 3 = right (-v)
-    float bestEdge = 1.0;
+    float bestDist = (u0 + v0) * cosT;
+    int bestFace = 0;
+    vec2 gf = vec2(u0 - ci, v0 - cj);
+    float bestEdge = min(min(gf.x, 1.0 - gf.x), min(gf.y, 1.0 - gf.y));
     vec3 bestCol = vec3(0.0);
     float bestColorAmt = 0.0;
 
-    // Ground tile fallback at (ci, cj)
-    vec2 gf = vec2(u0 - ci, v0 - cj);
-    float gEdge = min(min(gf.x, 1.0 - gf.x), min(gf.y, 1.0 - gf.y));
-    bestDist = (u0 + v0) * cosT;
-    bestEdge = gEdge;
-
+    // Ground tile (also handles lift == 0 flat coloring)
     float gH;
     vec3 gCol;
     float gAmt;
-    tileProps(vec2(ci, cj), halfW, halfH, hScale, gH, gCol, gAmt);
-    if (gH < 0.002 && gAmt > 0.002) {
-        // Flat preset support (lift == 0 still colors ground tile)
-        bestCol = gCol;
-        bestColorAmt = gAmt;
-    }
-
-    // Check candidate tiles in front of (ci, cj) that could occlude this pixel
-    int maxStep = int(ceil(u_lift * dzPerZ)) + 1;
-    if (maxStep > 3) maxStep = 3;
-
-    for (int d = 0; d <= 3; d++) {
-        if (d > maxStep) break;
-        for (int ox = 0; ox <= 1; ox++) {
-            for (int oy = 0; oy <= 1; oy++) {
-                if (ox == 1 && oy == 1) continue;
-                vec2 ij = vec2(ci - float(d + ox), cj - float(d + oy));
-
-                float h;
-                vec3 col;
-                float amt;
-                tileProps(ij, halfW, halfH, hScale, h, col, amt);
-
-                if (h <= 0.002) continue;
-                float hDz = h * dzPerZ;
-
-                // 1. Top face: z = h
-                float tu = u0 - hDz - ij.x;
-                float tv = v0 - hDz - ij.y;
-                if (tu >= 0.0 && tu <= 1.0 && tv >= 0.0 && tv <= 1.0) {
-                    float dist = ((ij.x + tu) + (ij.y + tv)) * cosT - h * sinT;
-                    if (dist < bestDist) {
-                        bestDist = dist;
-                        bestFace = 1;
-                        bestEdge = min(min(tu, 1.0 - tu), min(tv, 1.0 - tv));
-                        bestCol = col;
-                        bestColorAmt = amt;
-                    }
+    tileProps(vec2(ci, cj), halfW, halfH, gH, gCol, gAmt);
+    if (gH <= 0.002) {
+        if (gAmt > 0.002) {
+            bestCol = gCol;
+            bestColorAmt = gAmt;
+        }
+    } else {
+        // Test ground tile's own lifted faces
+        float hDz = gH * dzPerZ;
+        float tu = u0 - hDz - ci;
+        float tv = v0 - hDz - cj;
+        if (tu >= 0.0 && tu <= 1.0 && tv >= 0.0 && tv <= 1.0) {
+            float dist = ((ci + tu) + (cj + tv)) * cosT - gH * sinT;
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestFace = 1;
+                bestEdge = min(min(tu, 1.0 - tu), min(tv, 1.0 - tv));
+                bestCol = gCol;
+                bestColorAmt = gAmt;
+            }
+        }
+        float lDz = u0 - ci;
+        if (lDz >= 0.0 && lDz <= hDz) {
+            float lv = v0 - lDz - cj;
+            float lz = lDz / max(0.0001, dzPerZ);
+            if (lv >= 0.0 && lv <= 1.0 && lz >= 0.0 && lz <= gH) {
+                float dist = (ci + (cj + lv)) * cosT - lz * sinT;
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestFace = 2;
+                    bestEdge = min(min(lv, 1.0 - lv), min(lz, gH - lz) * dzPerZ);
+                    bestCol = gCol;
+                    bestColorAmt = gAmt;
                 }
-
-                // 2. Left-front face: u = ij.x, v in [ij.y, ij.y+1], z in [0, h]
-                float lDz = u0 - ij.x;
-                if (lDz >= 0.0 && lDz <= hDz) {
-                    float lv = v0 - lDz - ij.y;
-                    float lz = lDz / max(0.0001, dzPerZ);
-                    if (lv >= 0.0 && lv <= 1.0 && lz >= 0.0 && lz <= h) {
-                        float dist = (ij.x + (ij.y + lv)) * cosT - lz * sinT;
-                        if (dist < bestDist) {
-                            bestDist = dist;
-                            bestFace = 2;
-                            float ez = min(lz, h - lz) / max(0.001, h);
-                            bestEdge = min(min(lv, 1.0 - lv), ez * h);
-                            bestCol = col;
-                            bestColorAmt = amt;
-                        }
-                    }
-                }
-
-                // 3. Right-front face: v = ij.y, u in [ij.x, ij.x+1], z in [0, h]
-                float rDz = v0 - ij.y;
-                if (rDz >= 0.0 && rDz <= hDz) {
-                    float ru = u0 - rDz - ij.x;
-                    float rz = rDz / max(0.0001, dzPerZ);
-                    if (ru >= 0.0 && ru <= 1.0 && rz >= 0.0 && rz <= h) {
-                        float dist = ((ij.x + ru) + ij.y) * cosT - rz * sinT;
-                        if (dist < bestDist) {
-                            bestDist = dist;
-                            bestFace = 3;
-                            float ez = min(rz, h - rz) / max(0.001, h);
-                            bestEdge = min(min(ru, 1.0 - ru), ez * h);
-                            bestCol = col;
-                            bestColorAmt = amt;
-                        }
-                    }
+            }
+        }
+        float rDz = v0 - cj;
+        if (rDz >= 0.0 && rDz <= hDz) {
+            float ru = u0 - rDz - ci;
+            float rz = rDz / max(0.0001, dzPerZ);
+            if (ru >= 0.0 && ru <= 1.0 && rz >= 0.0 && rz <= gH) {
+                float dist = ((ci + ru) + cj) * cosT - rz * sinT;
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestFace = 3;
+                    bestEdge = min(min(ru, 1.0 - ru), min(rz, gH - rz) * dzPerZ);
+                    bestCol = gCol;
+                    bestColorAmt = gAmt;
                 }
             }
         }
     }
 
-    // Line anti-aliasing in grid-space units
-    float linePx = max(0.5, u_lineWidth) * u_dpr;
-    float edgePx = bestEdge * halfW * 1.414;
-    float lineMask = 1.0 - smoothstep(linePx * 0.45, linePx * 1.35, edgePx);
+    // Front neighbors that can project onto (ci, cj)
+    testCandidate(vec2(ci - 1.0, cj), u0, v0, halfW, halfH, sinT, cosT, dzPerZ, bestDist, bestFace, bestEdge, bestCol, bestColorAmt);
+    testCandidate(vec2(ci, cj - 1.0), u0, v0, halfW, halfH, sinT, cosT, dzPerZ, bestDist, bestFace, bestEdge, bestCol, bestColorAmt);
+    testCandidate(vec2(ci - 1.0, cj - 1.0), u0, v0, halfW, halfH, sinT, cosT, dzPerZ, bestDist, bestFace, bestEdge, bestCol, bestColorAmt);
+
+    if (u_lift * dzPerZ > 0.95) {
+        testCandidate(vec2(ci - 2.0, cj - 1.0), u0, v0, halfW, halfH, sinT, cosT, dzPerZ, bestDist, bestFace, bestEdge, bestCol, bestColorAmt);
+        testCandidate(vec2(ci - 1.0, cj - 2.0), u0, v0, halfW, halfH, sinT, cosT, dzPerZ, bestDist, bestFace, bestEdge, bestCol, bestColorAmt);
+        testCandidate(vec2(ci - 2.0, cj - 2.0), u0, v0, halfW, halfH, sinT, cosT, dzPerZ, bestDist, bestFace, bestEdge, bestCol, bestColorAmt);
+    }
+
+    // Analytic anti-aliased line coverage (no multi-sample needed)
+    float linePx = max(0.65, u_lineWidth) * u_dpr;
+    float edgePx = bestEdge * halfW * 1.41421356;
+    float lineMask = 1.0 - smoothstep(linePx * 0.35, linePx * 1.4, edgePx);
 
     vec3 outRgb = vec3(0.0);
     float outAlpha = 0.0;
@@ -290,8 +342,9 @@ vec4 shadePixel(vec2 fragPx) {
             outAlpha = tAlpha;
         }
         float baseLineA = u_lineColor.a * 0.22;
-        outRgb = mix(outRgb, u_lineColor.rgb, lineMask * baseLineA / max(0.001, max(outAlpha, lineMask * baseLineA)));
-        outAlpha = max(outAlpha, lineMask * baseLineA);
+        float lineA = lineMask * baseLineA;
+        outRgb = mix(outRgb, u_lineColor.rgb, lineA / max(0.001, max(outAlpha, lineA)));
+        outAlpha = max(outAlpha, lineA);
     } else {
         float faceShade = 1.0;
         if (bestFace == 2) faceShade = 1.0 - u_shade * 0.48;
@@ -300,20 +353,14 @@ vec4 shadePixel(vec2 fragPx) {
         if (u_tint > 0.001) {
             float baseFillAlpha = mix(0.24, 0.95, clamp(u_tint * 0.5, 0.0, 1.0));
             if (u_isDark < 0.5) {
-                // Light page: pastel lift
                 vec3 pastel = mix(vec3(1.0), bestCol, clamp(0.45 * u_tint, 0.0, 1.0));
                 outRgb = pastel * faceShade;
                 outAlpha = bestColorAmt * baseFillAlpha;
             } else {
-                // Dark page: tinted translucent block or solid block at tint >= 1.5
                 float lumScale = mix(0.45, 0.95, clamp(u_tint * 0.5, 0.0, 1.0));
                 outRgb = bestCol * faceShade * lumScale;
                 outAlpha = max(0.75, bestColorAmt * baseFillAlpha);
             }
-        } else {
-            // Wireframe mode (tint == 0)
-            outRgb = vec3(0.0);
-            outAlpha = 0.0;
         }
 
         float liftedLineA = u_lineColor.a * mix(0.32, 0.65, bestColorAmt);
@@ -321,29 +368,13 @@ vec4 shadePixel(vec2 fragPx) {
         outAlpha = max(outAlpha, lineMask * liftedLineA);
     }
 
-    return vec4(outRgb, clamp(outAlpha, 0.0, 1.0));
-}
-
-void main() {
-    vec2 fragPx = gl_FragCoord.xy;
-    vec4 base = shadePixel(fragPx);
-
-    // 4-sample smoothing along face/edge transitions for crisp slanted lines
-    if (base.a > 0.02) {
-        vec4 s1 = shadePixel(fragPx + vec2(-0.25, 0.25));
-        vec4 s2 = shadePixel(fragPx + vec2(0.25, 0.25));
-        vec4 s3 = shadePixel(fragPx + vec2(-0.25, -0.25));
-        vec4 s4 = shadePixel(fragPx + vec2(0.25, -0.25));
-        base = (s1 + s2 + s3 + s4) * 0.25;
-    }
-
     if (u_grain > 0.001) {
         float g = (hash12(fragPx + fract(u_time) * 100.0) - 0.5) * u_grain * 0.14;
-        base.rgb = clamp(base.rgb + g, 0.0, 1.0);
+        outRgb = clamp(outRgb + g, 0.0, 1.0);
     }
 
-    float finalAlpha = base.a * clamp(u_opacity, 0.0, 1.0);
-    fragColor = vec4(base.rgb * finalAlpha, finalAlpha);
+    float finalAlpha = clamp(outAlpha, 0.0, 1.0) * clamp(u_opacity, 0.0, 1.0);
+    fragColor = vec4(outRgb * finalAlpha, finalAlpha);
 }
 `;
 
@@ -422,7 +453,7 @@ export function Boxes({
     seed = 0,
     shade = 0.4,
     size = 64,
-    speed = 3,
+    speed = 1,
     tilt = 35,
     time,
     tint = 1,
@@ -484,8 +515,9 @@ export function Boxes({
         const gl = canvas.getContext("webgl2", {
             alpha: true,
             antialias: false,
+            depth: false,
+            stencil: false,
             premultipliedAlpha: true,
-            powerPreference: "low-power",
         });
         if (!gl) return;
 
@@ -565,6 +597,10 @@ export function Boxes({
         let adaptiveScale = 1;
         let slowFrames = 0;
 
+        // Cached layout geometry so drawFrame and pointermove never force reflow
+        let cachedRect = root.getBoundingClientRect();
+        let currentDpr = 1;
+
         let pointerX = 0;
         let pointerY = 0;
         let pointerTarget = 0;
@@ -602,18 +638,16 @@ export function Boxes({
             cachedPalette = arr;
         };
 
-        const resize = () => {
+        const applyCanvasSize = () => {
             const p = propsRef.current;
-            const rect = root.getBoundingClientRect();
             const q = Math.min(1, Math.max(0.25, p.quality)) * adaptiveScale;
-            const dpr = Math.min(2, window.devicePixelRatio || 1) * q;
-            const w = Math.max(1, Math.floor(rect.width * dpr));
-            const h = Math.max(1, Math.floor(rect.height * dpr));
+            currentDpr = Math.min(1.5, window.devicePixelRatio || 1) * q;
+            const w = Math.max(1, Math.floor(cachedRect.width * currentDpr));
+            const h = Math.max(1, Math.floor(cachedRect.height * currentDpr));
             if (canvas.width !== w || canvas.height !== h) {
                 canvas.width = w;
                 canvas.height = h;
             }
-            return dpr;
         };
 
         const drawFrame = (now: number) => {
@@ -627,9 +661,8 @@ export function Boxes({
             const t = p.time !== undefined ? p.time : reducedMotion.matches ? 2.4 : simTime;
 
             const target = reducedMotion.matches || !p.interactive ? 0 : pointerTarget;
-            pointerSmooth += (target - pointerSmooth) * Math.min(1, dt * 10);
+            pointerSmooth += (target - pointerSmooth) * Math.min(1, dt * 12);
 
-            const dpr = resize();
             syncColors();
 
             gl.viewport(0, 0, canvas.width, canvas.height);
@@ -640,7 +673,7 @@ export function Boxes({
             gl.bindVertexArray(vao);
 
             gl.uniform2f(locs.res, canvas.width, canvas.height);
-            gl.uniform1f(locs.dpr, dpr);
+            gl.uniform1f(locs.dpr, currentDpr);
             gl.uniform1f(locs.time, t);
             gl.uniform1f(locs.size, p.size);
             gl.uniform1f(locs.tilt, (Math.min(82, Math.max(12, p.tilt)) * Math.PI) / 180);
@@ -657,10 +690,10 @@ export function Boxes({
             gl.uniform4fv(locs.palette, cachedPalette);
             gl.uniform1i(locs.paletteCount, cachedPaletteCount);
 
-            gl.uniform2f(locs.pointer, pointerX * dpr, pointerY * dpr);
+            gl.uniform2f(locs.pointer, pointerX * currentDpr, pointerY * currentDpr);
             gl.uniform1f(locs.pointerActive, pointerSmooth);
-            gl.uniform1f(locs.radius, p.radius * dpr);
-            gl.uniform2f(locs.ripplePos, rippleX * dpr, rippleY * dpr);
+            gl.uniform1f(locs.radius, p.radius * currentDpr);
+            gl.uniform2f(locs.ripplePos, rippleX * currentDpr, rippleY * currentDpr);
             gl.uniform1f(locs.rippleTime, rippleTime);
 
             gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -673,11 +706,12 @@ export function Boxes({
             const frameStart = performance.now();
             drawFrame(now);
             const elapsed = performance.now() - frameStart;
-            if (elapsed > 26 && adaptiveScale > 0.65) {
+            if (elapsed > 14 && adaptiveScale > 0.65) {
                 slowFrames += 1;
-                if (slowFrames > 8) {
+                if (slowFrames > 6) {
                     adaptiveScale = Math.max(0.65, adaptiveScale - 0.15);
                     slowFrames = 0;
+                    applyCanvasSize();
                 }
             } else {
                 slowFrames = 0;
@@ -701,10 +735,14 @@ export function Boxes({
         };
 
         const toCenteredCoords = (clientX: number, clientY: number) => {
-            const rect = root.getBoundingClientRect();
-            const x = clientX - rect.left - rect.width * 0.5;
-            const y = rect.height * 0.5 - (clientY - rect.top);
-            return { x, y, inside: clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom };
+            const x = clientX - cachedRect.left - cachedRect.width * 0.5;
+            const y = cachedRect.height * 0.5 - (clientY - cachedRect.top);
+            const inside =
+                clientX >= cachedRect.left &&
+                clientX <= cachedRect.right &&
+                clientY >= cachedRect.top &&
+                clientY <= cachedRect.bottom;
+            return { x, y, inside };
         };
 
         const onPointerMove = (e: PointerEvent) => {
@@ -724,12 +762,23 @@ export function Boxes({
 
         const onPointerDown = (e: PointerEvent) => {
             if (!propsRef.current.interactive || reducedMotion.matches) return;
+            cachedRect = root.getBoundingClientRect();
             const pos = toCenteredCoords(e.clientX, e.clientY);
             if (!pos.inside) return;
             rippleX = pos.x;
             rippleY = pos.y;
             rippleTime = simTime;
             schedule();
+        };
+
+        const refreshRect = () => {
+            cachedRect = root.getBoundingClientRect();
+        };
+
+        const updateBounds = () => {
+            cachedRect = root.getBoundingClientRect();
+            applyCanvasSize();
+            drawFrame(performance.now());
         };
 
         const io = new IntersectionObserver(
@@ -741,9 +790,7 @@ export function Boxes({
         );
         io.observe(root);
 
-        const ro = new ResizeObserver(() => {
-            drawFrame(performance.now());
-        });
+        const ro = new ResizeObserver(updateBounds);
         ro.observe(root);
 
         const onVis = () => {
@@ -753,9 +800,11 @@ export function Boxes({
 
         window.addEventListener("pointermove", onPointerMove, { passive: true });
         window.addEventListener("pointerdown", onPointerDown, { passive: true });
+        window.addEventListener("scroll", refreshRect, { passive: true });
         document.addEventListener("mouseleave", onPointerLeave);
         document.addEventListener("visibilitychange", onVis);
 
+        applyCanvasSize();
         canvas.style.opacity = "1";
         drawFrame(performance.now());
         schedule();
@@ -766,6 +815,7 @@ export function Boxes({
             ro.disconnect();
             window.removeEventListener("pointermove", onPointerMove);
             window.removeEventListener("pointerdown", onPointerDown);
+            window.removeEventListener("scroll", refreshRect);
             document.removeEventListener("mouseleave", onPointerLeave);
             document.removeEventListener("visibilitychange", onVis);
             gl.deleteBuffer(buf);
@@ -783,11 +833,7 @@ export function Boxes({
             ref={rootRef}
             data-slot="boxes"
             className={cn("relative overflow-hidden", className)}
-            style={
-                fallback
-                    ? { background: fallback, ...style }
-                    : style
-            }
+            style={fallback ? { background: fallback, ...style } : style}
             {...rest}
         >
             <span
@@ -798,7 +844,7 @@ export function Boxes({
             <canvas
                 ref={canvasRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full opacity-0 transition-opacity duration-500"
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-0 transition-opacity duration-300 [contain:strict]"
                 style={
                     maskImage
                         ? {
