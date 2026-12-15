@@ -14,8 +14,25 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RQ Code",
-  description: "Generate Reusable QR Codes",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+  ),
+  title: "RQ Code — QR Codes You Can Edit After Printing",
+  description:
+    "Generate custom dynamic QR codes and update their destination URL or text anytime without reprinting.",
+  openGraph: {
+    title: "RQ Code — QR Codes You Can Edit After Printing",
+    description:
+      "Generate custom dynamic QR codes and update their destination URL or text anytime without reprinting.",
+    type: "website",
+    siteName: "RQ Code",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "RQ Code — QR Codes You Can Edit After Printing",
+    description:
+      "Generate custom dynamic QR codes and update their destination URL or text anytime without reprinting.",
+  },
 };
 
 import { QueryProvider } from "@/components/providers/query-provider";
